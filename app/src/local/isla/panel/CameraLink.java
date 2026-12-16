@@ -287,8 +287,11 @@ final class CameraLink implements Closeable {
             h = 1080;
         }
         // Camera2 PREVIEW is bounded by the display and 1080p when paired with maximum YUV.
-        return selectSize(sizes, Math.min(1920, Math.max(w, h)),
-                          Math.min(1080, Math.min(w, h)));
+        // Isla: 720p. iOS draws at 2x here (780 pixels across), so the preview needs no more,
+        // and each frame is copied, sent through the socket and converted by the guest's
+        // compositor: 960x720 is less than half of 1440x1080's work and latency.
+        return selectSize(sizes, Math.min(1280, Math.max(w, h)),
+                          Math.min(720, Math.min(w, h)));
     }
 
     private static boolean constrainedMemory(Context context) {
