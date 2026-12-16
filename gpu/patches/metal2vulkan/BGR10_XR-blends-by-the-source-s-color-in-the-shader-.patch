@@ -30,7 +30,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  5 files changed, 66 insertions(+), 6 deletions(-)
 
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
-index 9214f60..9796a7a 100644
+index 9214f6035f8befc953af92bc88f5bfe8af3da26a..9796a7a118d946abc33b93abec59d28691e10e23 100644
 --- a/crates/metal2vulkan/src/cache/mod.rs
 +++ b/crates/metal2vulkan/src/cache/mod.rs
 @@ -60,7 +60,7 @@ mod tests;
@@ -43,7 +43,7 @@ index 9214f60..9796a7a 100644
  /// The byte-layout version of encoded artifacts (`CompiledFunction::to_bytes` and the
  /// [`PipelineArtifact`] encodings). Every encoded artifact carries it, and a decode under another
 diff --git a/crates/metal2vulkan/src/lower/stage_io/extended_unorm_color.rs b/crates/metal2vulkan/src/lower/stage_io/extended_unorm_color.rs
-index 58db8b8..2d62949 100644
+index 58db8b844588aaf63437677ce52310d97188b768..2d629494e3e92339ac357cb2544a5ccb610f7685 100644
 --- a/crates/metal2vulkan/src/lower/stage_io/extended_unorm_color.rs
 +++ b/crates/metal2vulkan/src/lower/stage_io/extended_unorm_color.rs
 @@ -102,7 +102,7 @@ pub(super) fn plan(
@@ -56,7 +56,7 @@ index 58db8b8..2d62949 100644
          } else {
              return Err(refused_blend(e));
 diff --git a/crates/metal2vulkan/src/pipeline/extended_blend.rs b/crates/metal2vulkan/src/pipeline/extended_blend.rs
-index 7832f6b..4d62184 100644
+index 7832f6b75beac7e1a77b30f83b9bada89d8b3745..4d621849306dfdc12b5f31e8c357cb44c5d6c3e9 100644
 --- a/crates/metal2vulkan/src/pipeline/extended_blend.rs
 +++ b/crates/metal2vulkan/src/pipeline/extended_blend.rs
 @@ -309,7 +309,29 @@ fn reads(
@@ -112,7 +112,7 @@ index 7832f6b..4d62184 100644
      }
      if b.rgb_operation == BlendOperation::Unspecialized {
 diff --git a/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs b/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
-index 2904baf..62c4235 100644
+index 2904baf261fdfff517a3184b8fb00cdff0131785..62c4235acdecbeb041108ce6fc3a8ff38e4b3a03 100644
 --- a/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
 +++ b/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
 @@ -479,3 +479,35 @@ fn bgr10_multi_attachment_uses_first_alpha_without_dual_source() {
@@ -152,7 +152,7 @@ index 2904baf..62c4235 100644
 +    }
 +}
 diff --git a/crates/metal2vulkan/src/pipeline/link/graphics.rs b/crates/metal2vulkan/src/pipeline/link/graphics.rs
-index 890f4f9..d0d5e65 100644
+index 890f4f97245968637ecfdf68d69dc68ca01a9803..d0d5e65b058ac6054ac7f1111df807dd96548543 100644
 --- a/crates/metal2vulkan/src/pipeline/link/graphics.rs
 +++ b/crates/metal2vulkan/src/pipeline/link/graphics.rs
 @@ -426,6 +426,7 @@ pub fn graphics_state(
