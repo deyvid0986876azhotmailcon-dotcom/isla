@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="panel_brightness">iDroid 亮度</string>
+    <string name="panel_brightness">Isla 亮度</string>
     <string name="panel_brightness_follow">跟隨系統亮度</string>
     <string name="panel_guest">使用客體系統亮度</string>
     <string name="panel_guest_detail">執行時以控制中心的亮度滑桿取代上方設定，僅影響目前視窗。</string>

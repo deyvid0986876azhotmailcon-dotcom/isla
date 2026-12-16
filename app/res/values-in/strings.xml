@@ -13,8 +13,8 @@
     <string name="back">Kembali</string>
     <string name="retry">Periksa lagi</string>
 
-    <string name="welcome_title">Selamat datang di iDroid</string>
-    <string name="welcome_body">iDroid menjalankan iOS, sistem operasi untuk iPhone, di dalam aplikasi ini.</string>
+    <string name="welcome_title">Selamat datang di Isla</string>
+    <string name="welcome_body">Isla menjalankan iOS, sistem operasi untuk iPhone, di dalam aplikasi ini.</string>
     <string name="welcome_note">Firmware diunduh dari server Apple dan disiapkan sekali saja; Anda dapat meninggalkan aplikasi selama proses ini. Firmware adalah perangkat lunak milik Apple: dengan mengunduhnya, Anda setuju menggunakannya sesuai lisensi Apple.</string>
     <string name="welcome_start">Mulai</string>
     <string name="welcome_choose">Pilih sistem yang ingin dijalankan. Sistem lainnya dapat ditambahkan nanti melalui Pengaturan.</string>
@@ -80,13 +80,13 @@
     <string name="phantom_adb_xiaomi">Pada ponsel Xiaomi, Redmi, dan POCO, aktifkan dulu <b>Debugging USB (Setelan keamanan)</b> di Opsi pengembang: tanpanya perintah terakhir akan ditolak.</string>
     <string name="phantom_adb_note">Aplikasi tidak dapat membaca batas yang diatur lewat ADB. Mulai ulang perangkat dapat meresetnya; jika iOS berhenti setelah ponsel dimulai ulang, jalankan perintahnya lagi.</string>
     <string name="battery_item">Pengoptimalan baterai</string>
-    <string name="battery_off">Nonaktif untuk iDroid</string>
+    <string name="battery_off">Nonaktif untuk Isla</string>
     <string name="battery_on">Aktif: Android dapat menghentikan unduhan atau iOS di latar belakang</string>
     <string name="battery_allow">Izinkan berjalan di latar belakang</string>
-    <string name="vendor_hint">Pada beberapa ponsel (Xiaomi, Huawei, OPPO, vivo…), izinkan juga iDroid untuk mulai otomatis dan berjalan di latar belakang di pengaturan aplikasi sistem.</string>
+    <string name="vendor_hint">Pada beberapa ponsel (Xiaomi, Huawei, OPPO, vivo…), izinkan juga Isla untuk mulai otomatis dan berjalan di latar belakang di pengaturan aplikasi sistem.</string>
 
     <string name="firmware_title">Firmware iOS</string>
-    <string name="firmware_body">%5$s %1$s (%2$s) untuk %3$s, dari server Apple: unduhan %4$s, hanya bagian yang digunakan iDroid.</string>
+    <string name="firmware_body">%5$s %1$s (%2$s) untuk %3$s, dari server Apple: unduhan %4$s, hanya bagian yang digunakan Isla.</string>
     <string name="firmware_installed">Firmware sudah terinstal.</string>
     <string name="firmware_metered">Ini adalah koneksi terukur (data seluler?). Ukuran unduhan %1$s.</string>
     <string name="firmware_download">Unduh</string>
@@ -122,8 +122,8 @@
 
 
     <string name="first_boot_title">Memulai pertama kali</string>
-    <string name="first_boot_body">Saat pertama dimulai, iOS membangun registri aplikasi dan Layar Utamanya. Butuh <b>sekitar satu menit</b>. Selanjutnya akan lebih cepat.\n\n• Biarkan iDroid tetap terbuka dan layar menyala. Jangan geser iDroid dari daftar aplikasi terbaru, karena penyiapan bisa terhenti.\n• Lebih baik sambil mengisi daya karena prosesor bekerja keras.\n• Gestur kembali Android dari tepi kiri berfungsi sebagai gestur kembali di iOS. Tombol volume berfungsi sebagai tombol volume iPhone.</string>
-    <string name="first_boot_body_mac">Saat pertama dimulai, macOS melakukan boot ke LoginWindow dan membangun sesi desktop. Butuh <b>sekitar satu menit</b>. Selanjutnya akan lebih cepat.\n\n• Masuk di LoginWindow dengan akun <b>darwin</b> dan kata sandi awal <b>darwin</b>.\n• Sentuhan bekerja langsung di layar secara bawaan. Tarik ke bawah (atau ketuk) tab kecil di bagian tengah atas untuk membuka bilah Mac dan beralih seketika antara mode sentuh langsung dan mode <b>Trackpad</b> (satu jari menggerakkan kursor, ketuk untuk klik, tahan setengah detik lalu geser untuk menyeret, dua jari untuk klik kanan atau menggulir).\n• Buka keyboard Android dan tombol pengubah Mac dari bilah atas atau tombol mengambang <b>⌨</b> di pojok kanan bawah (dapat disembunyikan di Pengaturan).\n• Biarkan iDroid tetap terbuka dan layar menyala. Lebih baik sambil mengisi daya karena prosesor bekerja keras.</string>
+    <string name="first_boot_body">Saat pertama dimulai, iOS membangun registri aplikasi dan Layar Utamanya. Butuh <b>sekitar satu menit</b>. Selanjutnya akan lebih cepat.\n\n• Biarkan Isla tetap terbuka dan layar menyala. Jangan geser Isla dari daftar aplikasi terbaru, karena penyiapan bisa terhenti.\n• Lebih baik sambil mengisi daya karena prosesor bekerja keras.\n• Gestur kembali Android dari tepi kiri berfungsi sebagai gestur kembali di iOS. Tombol volume berfungsi sebagai tombol volume iPhone.</string>
+    <string name="first_boot_body_mac">Saat pertama dimulai, macOS melakukan boot ke LoginWindow dan membangun sesi desktop. Butuh <b>sekitar satu menit</b>. Selanjutnya akan lebih cepat.\n\n• Masuk di LoginWindow dengan akun <b>darwin</b> dan kata sandi awal <b>darwin</b>.\n• Sentuhan bekerja langsung di layar secara bawaan. Tarik ke bawah (atau ketuk) tab kecil di bagian tengah atas untuk membuka bilah Mac dan beralih seketika antara mode sentuh langsung dan mode <b>Trackpad</b> (satu jari menggerakkan kursor, ketuk untuk klik, tahan setengah detik lalu geser untuk menyeret, dua jari untuk klik kanan atau menggulir).\n• Buka keyboard Android dan tombol pengubah Mac dari bilah atas atau tombol mengambang <b>⌨</b> di pojok kanan bawah (dapat disembunyikan di Pengaturan).\n• Biarkan Isla tetap terbuka dan layar menyala. Lebih baik sambil mengisi daya karena prosesor bekerja keras.</string>
     <string name="first_boot_start">Mulai iOS</string>
     <string name="first_boot_no_firmware">Firmware belum terinstal.</string>
 
@@ -133,7 +133,7 @@
 
     <string name="notification_channel">Unduhan firmware</string>
     <string name="notification_title">Mengunduh firmware iOS</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to Isla or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">Instal IPA</string>
     <string name="ipa_pick_detail">Pilih file .ipa atau .tipa lokal untuk diinstal di %1$s</string>
     <string name="share_install">iDroid Assistant</string>
@@ -149,13 +149,13 @@
     <string name="helper_install_pad">Instal iDroid Assistant untuk membuka file IPA dan TIPA yang dibagikan di iPad?</string>
     <string name="helper_remove_pad">Uninstal iDroid Assistant dan ekstensi berbagi iPad-nya?</string>
     <string name="helper_unavailable">Build ini tidak menyertakan iDroid Assistant.</string>
-    <string name="helper_install_confirm">Instal iDroid Assistant di iOS? Ini menggantikan iDroid Clip.</string>
+    <string name="helper_install_confirm">Instal iDroid Assistant di iOS? Ini menggantikan Isla Clip.</string>
     <string name="helper_remove_confirm">Uninstal iDroid Assistant? Ini akan menghapus transfer papan klip dan ekstensi berbagi iOS.</string>
     <string name="helper_install">Instal</string>
     <string name="helper_update">Perbarui asisten</string>
     <string name="helper_remove">Uninstal</string>
     <string name="helper_offline">Mulai iOS sebelum menguninstal asisten</string>
-    <string name="share_pending">Menginstal di iOS. Tunggu ikon iDroid muncul.</string>
+    <string name="share_pending">Menginstal di iOS. Tunggu ikon Isla muncul.</string>
     <string name="share_failed">Tidak dapat memuat iDroid Assistant</string>
     <string name="ipa_no_picker">Pemilih file tidak tersedia.</string>
     <string name="ipa_invalid_selection">Tidak dapat membaca pilihan. Pilih file IPA lokal.</string>
@@ -163,7 +163,7 @@
     <string name="ipa_not_ipa">Pilih file IPA atau TIPA: %1$s</string>
     <string name="ipa_not_zip">%1$s bukan file IPA (bukan arsip ZIP).</string>
     <string name="ipa_no_payload">%1$s tidak berisi aplikasi (tidak ada folder Payload).</string>
-    <string name="ipa_no_ios">Siapkan iOS di iDroid terlebih dahulu.</string>
+    <string name="ipa_no_ios">Siapkan iOS di Isla terlebih dahulu.</string>
     <string name="ipa_storage_full">Penyimpanan penuh saat mengekstrak IPA. Kosongkan ruang lalu coba lagi.</string>
     <string name="ipa_no_space">Penyimpanan tidak cukup: diperlukan %1$s, tersedia %2$s.</string>
     <string name="ipa_phone_only">Aplikasi hanya dapat diinstal di iPhone atau iPad: beralihlah ke salah satunya di Pengaturan terlebih dahulu.</string>
@@ -197,10 +197,10 @@
     <string name="settings_nav_bar_off">Disembunyikan; geser dari tepi bawah untuk memunculkannya lagi</string>
     <string name="location_access">Izin lokasi Android</string>
     <string name="location_allowed">Diizinkan. Setiap aplikasi di sistem tamu juga memerlukan izin.</string>
-    <string name="location_denied">Nonaktif. Untuk memakai lokasi di Peta, ketuk di sini dan buka Izin → Lokasi, lalu izinkan saat menggunakan iDroid.</string>
+    <string name="location_denied">Nonaktif. Untuk memakai lokasi di Peta, ketuk di sini dan buka Izin → Lokasi, lalu izinkan saat menggunakan Isla.</string>
     <string name="settings_camera">Kamera iPhone</string>
     <string name="settings_camera_detail">Nonaktifkan untuk mengurangi penggunaan memori dan GPU saat kamera tidak diperlukan. Berlaku saat iOS dimulai berikutnya.</string>
-    <string name="camera_permission_off">Izinkan kamera di setelan aplikasi iDroid di Android.</string>
+    <string name="camera_permission_off">Izinkan kamera di setelan aplikasi Isla di Android.</string>
     <string name="camera_wide">Utamakan ultralebar</string>
     <string name="camera_wide_detail">Gunakan sudut terlebar saat kamera belakang iPhone dibuka lagi. Label zoom di iOS tetap sama.</string>
     <string name="settings_pip">Picture-in-picture</string>
@@ -223,9 +223,9 @@
     <string name="settings_delete_system_failed">Tidak semua bagian sistem dapat dihapus.</string>
     <string name="settings_delete_system_installing">Aplikasi sedang diinstal. Coba lagi setelah selesai.</string>
     <string name="settings_shutdown_all">Matikan semua sistem</string>
-    <string name="settings_shutdown_all_detail">Hentikan semua sistem iDroid yang sedang berjalan dan tutup aplikasi untuk membebaskan memorinya</string>
+    <string name="settings_shutdown_all_detail">Hentikan semua sistem Isla yang sedang berjalan dan tutup aplikasi untuk membebaskan memorinya</string>
     <string name="settings_shutdown_all_confirm">Matikan semua sistem?</string>
-    <string name="settings_shutdown_all_confirm_detail">Semua sistem iDroid yang sedang berjalan akan dihentikan dan aplikasi akan ditutup. Aplikasi dan data yang terinstal tetap tersimpan.</string>
+    <string name="settings_shutdown_all_confirm_detail">Semua sistem Isla yang sedang berjalan akan dihentikan dan aplikasi akan ditutup. Aplikasi dan data yang terinstal tetap tersimpan.</string>
     <string name="settings_shutdown_all_action">Matikan</string>
     <string name="settings_mac_touch">Input sentuh macOS</string>
     <string name="settings_mac_touchscreen">Sentuh langsung</string>
@@ -263,13 +263,13 @@
     <string name="logs_failed">Tidak dapat mengumpulkan log: %1$s</string>
     <string name="settings_about">Tentang</string>
     <string name="settings_licenses">Lisensi</string>
-    <string name="about_body">iDroid menjalankan sistem iPhone, yaitu iOS, di dalam aplikasi Android, langsung di prosesor perangkat ini.</string>
+    <string name="about_body">Isla menjalankan sistem iPhone, yaitu iOS, di dalam aplikasi Android, langsung di prosesor perangkat ini.</string>
     <string name="about_site">Situs web</string>
     <string name="about_source">Kode sumber</string>
     <string name="about_releases">Semua rilis</string>
-    <string name="about_firmware">Firmware iOS adalah perangkat lunak milik Apple yang diunduh dari server Apple dan digunakan sesuai lisensi Apple; iDroid tidak menyertakan bagian apa pun darinya. iDroid tidak berafiliasi dengan Apple maupun Google.</string>
-    <string name="about_trademark">Nama iDroid dan logonya adalah milik proyek ini: lisensi kode tidak memberikan hak atas keduanya (lihat TRADEMARKS.md di kode sumber).</string>
-    <string name="licenses_body">iDroid adalah perangkat lunak bebas: Anda dapat menyebarluaskan dan mengubahnya sesuai GNU General Public License versi 3 atau (sesuai pilihan Anda) versi yang lebih baru. Perangkat lunak ini disediakan tanpa jaminan apa pun.</string>
+    <string name="about_firmware">Firmware iOS adalah perangkat lunak milik Apple yang diunduh dari server Apple dan digunakan sesuai lisensi Apple; Isla tidak menyertakan bagian apa pun darinya. Isla tidak berafiliasi dengan Apple maupun Google.</string>
+    <string name="about_trademark">Nama Isla dan logonya adalah milik proyek ini: lisensi kode tidak memberikan hak atas keduanya (lihat TRADEMARKS.md di kode sumber).</string>
+    <string name="licenses_body">Isla adalah perangkat lunak bebas: Anda dapat menyebarluaskan dan mengubahnya sesuai GNU General Public License versi 3 atau (sesuai pilihan Anda) versi yang lebih baru. Perangkat lunak ini disediakan tanpa jaminan apa pun.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Pemberitahuan komponen</string>
     <string name="licenses_components">Komponen pihak ketiga</string>
@@ -277,7 +277,7 @@
     <string name="licenses_missing">Build ini tidak menyertakan %1$s.</string>
 
     <!-- New versions (UpdateCheck). -->
-    <string name="update_title">iDroid %1$s tersedia (saat ini %2$s)</string>
+    <string name="update_title">Isla %1$s tersedia (saat ini %2$s)</string>
     <string name="update_title_beta">Build beta %1$s tersedia (saat ini %2$s)</string>
     <string name="update_no_notes">Rilis ini tidak memiliki catatan.</string>
     <string name="update_download">Unduh</string>

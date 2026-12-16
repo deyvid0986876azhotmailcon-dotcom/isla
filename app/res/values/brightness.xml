@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="panel_brightness">iDroid brightness</string>
+    <string name="panel_brightness">Isla brightness</string>
     <string name="panel_brightness_follow">Follow system brightness</string>
     <string name="panel_guest">Use guest brightness</string>
     <string name="panel_guest_detail">Use the Control Center slider instead of the settings above while the guest is running. Only affects this window.</string>

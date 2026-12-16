@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">麥克風</string>
     <string name="mic_disabled">已關閉 · 下次啟動 iOS 時不會顯示麥克風。</string>
-    <string name="mic_enabled">已開啟 · 下次啟動 iOS 後，僅在 iDroid 視窗取得焦點時可用。</string>
-    <string name="mic_denied">請在 Android 設定中允許 iDroid 使用麥克風，然後回到這裡開啟麥克風。</string>
+    <string name="mic_enabled">已開啟 · 下次啟動 iOS 後，僅在 Isla 視窗取得焦點時可用。</string>
+    <string name="mic_denied">請在 Android 設定中允許 Isla 使用麥克風，然後回到這裡開啟麥克風。</string>
     <string name="mic_revoked">已開啟，但缺少錄音權限。點一下即可關閉。</string>
 </resources>

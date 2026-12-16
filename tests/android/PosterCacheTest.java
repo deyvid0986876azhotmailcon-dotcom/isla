@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package dev.idroid.panel;
+package local.isla.panel;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

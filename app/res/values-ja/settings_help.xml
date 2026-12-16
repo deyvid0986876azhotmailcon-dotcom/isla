@@ -4,6 +4,6 @@
     <string name="settings_developer_diagnostics">開発者向け診断</string>
     <string name="settings_help_button">「%1$s」の説明を表示</string>
     <string name="settings_refresh_help">「自動」では Android が許可するリフレッシュレートに合わせます。60 Hz または 30 Hz に制限すると消費電力を抑えられますが、動きが滑らかでなくなることがあります。変更は次回のゲスト OS 起動時に反映されます。</string>
-    <string name="settings_turnip_help">この設定は iDroid が Turnip グラフィックスドライバーを使う場合にのみ有効です。画面に黒い点や乱れが出た場合は「セーフ（UBWC オフ）」を選び、ゲスト OS を再起動してください。</string>
+    <string name="settings_turnip_help">この設定は Isla が Turnip グラフィックスドライバーを使う場合にのみ有効です。画面に黒い点や乱れが出た場合は「セーフ（UBWC オフ）」を選び、ゲスト OS を再起動してください。</string>
     <string name="settings_logs_help">「ログを共有」をタップすると、端末に ZIP ファイルが作成され、共有先を選べます。端末情報、ファイル名、クラッシュレポートなどが含まれる場合があります。公開前に個人情報が含まれていないか確認してください。 ZIP には前回の起動ログの末尾 64 KiB が含まれることがあります。</string>
 </resources>

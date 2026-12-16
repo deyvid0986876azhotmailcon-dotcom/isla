@@ -4,6 +4,6 @@
     <string name="settings_developer_diagnostics">Diagnostik pengembang</string>
     <string name="settings_help_button">Bantuan untuk %1$s</string>
     <string name="settings_refresh_help">Otomatis mengikuti kecepatan refresh yang diizinkan Android. Batas 60 Hz atau 30 Hz dapat menghemat daya, tetapi gerakan mungkin terasa kurang mulus. Perubahan berlaku saat sistem tamu dimulai berikutnya.</string>
-    <string name="settings_turnip_help">Pengaturan ini hanya berlaku saat iDroid menggunakan driver grafis Turnip. Jika Anda melihat bintik hitam atau grafis terdistorsi, pilih Aman (Tanpa UBWC) lalu mulai ulang sistem tamu.</string>
+    <string name="settings_turnip_help">Pengaturan ini hanya berlaku saat Isla menggunakan driver grafis Turnip. Jika Anda melihat bintik hitam atau grafis terdistorsi, pilih Aman (Tanpa UBWC) lalu mulai ulang sistem tamu.</string>
     <string name="settings_logs_help">Ketuk Bagikan log untuk membuat file ZIP di perangkat ini dan memilih tujuan berbagi. File ini dapat berisi detail perangkat, nama file, dan laporan crash. Periksa informasi pribadi sebelum membagikannya secara publik. ZIP dapat menyertakan 64 KiB terakhir log boot sebelumnya.</string>
 </resources>

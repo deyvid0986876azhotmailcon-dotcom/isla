@@ -3,5 +3,5 @@
     <string name="safe_start">Start in safe mode</string>
     <string name="safe_detail">Save your work first. This boot uses CPU rendering, skips camera setup and ignores custom kernel arguments and startup commands. The next restart uses your normal settings.</string>
     <string name="safe_failed">Could not start safe mode.</string>
-    <string name="safe_setup">Finish iDroid setup before starting in safe mode.</string>
+    <string name="safe_setup">Finish Isla setup before starting in safe mode.</string>
 </resources>

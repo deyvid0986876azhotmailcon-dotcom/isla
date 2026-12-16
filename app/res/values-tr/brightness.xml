@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="panel_brightness">iDroid parlaklığı</string>
+    <string name="panel_brightness">Isla parlaklığı</string>
     <string name="panel_brightness_follow">Sistem parlaklığını izle</string>
     <string name="panel_guest">Konuk sistemin parlaklığını kullan</string>
     <string name="panel_guest_detail">Konuk sistem çalışırken yukarıdaki ayarlar yerine Denetim Merkezi\'ndeki parlaklık sürgüsünü kullanır. Yalnızca bu pencereyi etkiler.</string>

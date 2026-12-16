@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">Microphone</string>
     <string name="mic_disabled">Off · The microphone will be hidden the next time iOS starts.</string>
-    <string name="mic_enabled">On · Available from the next iOS startup while iDroid has focus.</string>
-    <string name="mic_denied">Allow microphone access for iDroid in Android settings, then return here and turn on the microphone.</string>
+    <string name="mic_enabled">On · Available from the next iOS startup while Isla has focus.</string>
+    <string name="mic_denied">Allow microphone access for Isla in Android settings, then return here and turn on the microphone.</string>
     <string name="mic_revoked">On, permission missing. Tap to turn off.</string>
 </resources>

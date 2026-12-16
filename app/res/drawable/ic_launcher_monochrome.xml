@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Written by tools/gen_logo.py: the picture the boot animation ends on, in one colour. -->
+<!-- Isla: el ícono propio en un solo color (íconos temáticos de Android). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:translateX="54"
-        android:translateY="63.12"
-        android:scaleX="0.24"
-        android:scaleY="0.24">
-        <path android:strokeColor="#F5F5F7" android:strokeWidth="8.4" android:strokeLineCap="round" android:pathData="M-40,-119L-56.4,-149.9M40,-119L56.4,-149.9" />
-        <path android:fillColor="#F5F5F7" android:fillType="evenOdd" android:pathData="M-84,-52A84,84 0 0 1 84,-52ZM-45.8,-90A8.8,8.8 0 1 0 -28.2,-90A8.8,8.8 0 1 0 -45.8,-90ZM28.2,-90A8.8,8.8 0 1 0 45.8,-90A8.8,8.8 0 1 0 28.2,-90Z" />
-        <path android:fillColor="#F5F5F7" android:pathData="M-116,-32A12,12 0 0 1 -92,-32L-92,28A12,12 0 0 1 -116,28ZM92,-32A12,12 0 0 1 116,-32L116,28A12,12 0 0 1 92,28Z" />
-        <path android:fillColor="#F5F5F7" android:fillType="evenOdd" android:pathData="M-84,-44L84,-44L84,40A34,34 0 0 1 50,74L-50,74A34,34 0 0 1 -84,40ZM0,-5.26C6.58,-5.26 10.34,-17.48 22.56,-17.48C37.6,-17.48 47,-2.44 47,17.3C47,39.86 33.84,67.12 18.8,67.12C12.22,67.12 6.58,63.36 0,63.36C-6.58,63.36 -12.22,67.12 -18.8,67.12C-30.35,67.12 -40.79,51.04 -45.02,33.36A17.86,17.86 0 0 0 -45.16,3.03C-41.73,-9.25 -33.69,-17.48 -22.56,-17.48C-10.34,-17.48 -6.58,-5.26 0,-5.26ZM-1.88,-2.44C-2.35,-15.6 -5.17,-24.06 -9.87,-29.7L-4.7,-32.99C0,-25 2.35,-15.6 2.35,-2.44ZM-0.47,-18.42C3.76,-27.82 15.04,-32.99 23.5,-31.11C20.21,-23.12 10.81,-15.6 -0.47,-18.42Z" />
-    </group>
+    <path android:fillColor="#FFFFFF" android:pathData="M64,44m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,66 A24,10 0 0 1 78,66 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.2" android:strokeLineCap="round"
+        android:pathData="M47,64 Q44,50 52,36" />
+    <path android:fillColor="#FFFFFF" android:pathData="M52,36 Q44,30 34,35 Q44,34 52,36 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M52,36 Q47,26 38,25 Q46,29 52,36 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M52,36 Q55,25 63,24 Q56,29 52,36 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M52,36 Q61,30 70,35 Q61,33 52,36 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M28,72 q4,-3 8,0 t8,0 t8,0 t8,0 t8,0 t8,0" />
 </vector>

@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">マイク</string>
     <string name="mic_disabled">オフ · 次回の iOS 起動時にマイクが表示されなくなります。</string>
-    <string name="mic_enabled">オン · 次回の iOS 起動後、iDroid にフォーカスがある間だけ使えます。</string>
-    <string name="mic_denied">Android の設定で iDroid にマイクの使用を許可してから、ここに戻ってマイクをオンにしてください。</string>
+    <string name="mic_enabled">オン · 次回の iOS 起動後、Isla にフォーカスがある間だけ使えます。</string>
+    <string name="mic_denied">Android の設定で Isla にマイクの使用を許可してから、ここに戻ってマイクをオンにしてください。</string>
     <string name="mic_revoked">オンですが、録音の権限がありません。タップしてオフにします。</string>
 </resources>

@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Written by tools/gen_logo.py: the picture the boot animation ends on, in its colours. -->
+<!-- Isla: el ícono propio (una isla con palmera, sol y olas), como pide TRADEMARKS.md de iDroid. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:translateX="54"
-        android:translateY="63.12"
-        android:scaleX="0.24"
-        android:scaleY="0.24">
-        <path android:strokeColor="#3DDC84" android:strokeWidth="8.4" android:strokeLineCap="round" android:pathData="M-40,-119L-56.4,-149.9M40,-119L56.4,-149.9" />
-        <path android:fillColor="#3DDC84" android:pathData="M-84,-52A84,84 0 0 1 84,-52Z" />
-        <path android:fillColor="#F5F5F7" android:pathData="M-45.8,-90A8.8,8.8 0 1 0 -28.2,-90A8.8,8.8 0 1 0 -45.8,-90ZM28.2,-90A8.8,8.8 0 1 0 45.8,-90A8.8,8.8 0 1 0 28.2,-90Z" />
-        <path android:fillColor="#3DDC84" android:pathData="M-84,-44L84,-44L84,40A34,34 0 0 1 50,74L-50,74A34,34 0 0 1 -84,40Z" />
-        <path android:fillColor="#3DDC84" android:pathData="M-116,-32A12,12 0 0 1 -92,-32L-92,28A12,12 0 0 1 -116,28ZM92,-32A12,12 0 0 1 116,-32L116,28A12,12 0 0 1 92,28Z" />
-        <group android:translateX="0" android:translateY="22" android:scaleX="0.47" android:scaleY="0.47">
-            <path android:fillColor="#F5F5F7" android:pathData="M0,-58C14,-58 22,-84 48,-84C80,-84 100,-52 100,-10C100,38 72,96 40,96C26,96 14,88 0,88C-14,88 -26,96 -40,96C-64.58,96 -86.79,61.79 -95.78,24.17A38,38 0 0 0 -96.08,-40.36C-88.78,-66.48 -71.68,-84 -48,-84C-22,-84 -14,-58 0,-58Z" />
-            <path android:fillColor="#F5F5F7" android:pathData="M-4,-52C-5,-80 -11,-98 -21,-110L-10,-117C0,-100 5,-80 5,-52Z" />
-            <path android:fillColor="#F5F5F7" android:pathData="M-1,-86C8,-106 32,-117 50,-113C43,-96 23,-80 -1,-86Z" />
-        </group>
-    </group>
+    <!-- sol -->
+    <path android:fillColor="#FFC83D" android:pathData="M64,44m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+    <!-- isla -->
+    <path android:fillColor="#F2D49B" android:pathData="M30,66 A24,10 0 0 1 78,66 Z" />
+    <!-- tronco -->
+    <path android:strokeColor="#9A6A3A" android:strokeWidth="3.2" android:strokeLineCap="round"
+        android:pathData="M47,64 Q44,50 52,36" />
+    <!-- hojas -->
+    <path android:fillColor="#2EBD59" android:pathData="M52,36 Q44,30 34,35 Q44,34 52,36 Z" />
+    <path android:fillColor="#2EBD59" android:pathData="M52,36 Q47,26 38,25 Q46,29 52,36 Z" />
+    <path android:fillColor="#2EBD59" android:pathData="M52,36 Q55,25 63,24 Q56,29 52,36 Z" />
+    <path android:fillColor="#2EBD59" android:pathData="M52,36 Q61,30 70,35 Q61,33 52,36 Z" />
+    <!-- olas -->
+    <path android:strokeColor="#F5F5F7" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M28,72 q4,-3 8,0 t8,0 t8,0 t8,0 t8,0 t8,0" />
+    <path android:strokeColor="#5AB8F0" android:strokeWidth="2.2" android:strokeLineCap="round"
+        android:pathData="M32,78 q4,-3 8,0 t8,0 t8,0 t8,0 t8,0" />
 </vector>

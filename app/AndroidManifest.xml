@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.idroid.panel">
+    package="local.isla.panel">
     <!-- No versionCode or versionName here: scripts/build-apk.sh takes them from git. -->
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37" />
@@ -32,7 +32,7 @@
 
     <application
         android:name=".IdroidApp"
-        android:label="iDroid"
+        android:label="Isla"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:extractNativeLibs="true"
@@ -60,7 +60,7 @@
             android:exported="false"
             android:label="@string/settings_title"
             android:theme="@style/Theme.Idroid"
-            android:taskAffinity="dev.idroid.panel.settings"
+            android:taskAffinity="local.isla.panel.settings"
             android:screenOrientation="portrait" />
         <activity
             android:name=".SetupActivity"
@@ -70,7 +70,7 @@
         <!-- The logs' archives, to the app they are shared with (LogShare). -->
         <provider
             android:name=".LogProvider"
-            android:authorities="dev.idroid.panel.logs"
+            android:authorities="local.isla.panel.logs"
             android:exported="false"
             android:grantUriPermissions="true" />
         <!-- iOS kept running while the app is elsewhere (BackgroundService). -->
@@ -140,7 +140,7 @@
         <!-- iOS's files in Android's Files app and file pickers (IosFiles). -->
         <provider
             android:name=".IosFiles"
-            android:authorities="dev.idroid.panel.files"
+            android:authorities="local.isla.panel.files"
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS">

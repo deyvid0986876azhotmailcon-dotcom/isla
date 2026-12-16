@@ -1,38 +1,12 @@
-# Builds the Android app with every part (ikernel, fwprep, the GPU path, the speaker's driver,
-# the IPA installer and DNS bridge), as scripts/build-*.sh do by hand, and keeps it as the run's
-# artifact. A tag v* also puts it on that tag's release: a release made here is the latest at
-# once (not a pre-release), which the app's check for new versions offers (UpdateCheck.java).
-#
-# A build of main (a push, or a run by hand) is the beta: the pre-release "beta", its tag
-# moved to the commit, its APK always iDroid-beta.apk, its name "iDroid beta VERSION", from
-# which the app reads the version (UpdateCheck.java) where the user turned on beta builds in
-# the settings.
-#
-# Two runners build it. `ios`, on a Mac, builds what only Xcode's SDKs build: the programs that
-# run inside iOS and macOS (the camera provider, the speaker's driver, the IPA installer and the
-# DNS bridge) and the Metal bundles. `build`, on Linux, builds everything else as a Linux host
-# does (the GPU library with the metallibs committed in reims-vgpu's working copy, gpu/README.md),
-# takes what `ios` made, and packs the APK.
-#
-# The Macs are few and every run waited for one, so what `ios` makes is kept (a cache) under a
-# key of all it is made from: guest/, the scripts that build it, the sources the bundles are made
-# of (the pins, reims-vgpu's patches and gpu/bundle), and this file, which names the Xcode.
-# `ios-kept` looks for it on a Linux runner, and where it is there (most changes touch none of
-# that) `ios` is skipped and `build` takes the kept parts. A new image of the Mac runner (its
-# macOS, its Xcode's build) is only met when one of those files next changes.
-#
-# Signing: the repository secret ANDROID_KEYSTORE (build/debug.keystore, base64) signs with the
-# project's key, so a build installs over the last one. Without it (pull requests from forks)
-# a key made for the run signs it; neither a tag nor the beta is released that way.
+# Isla (basada en iDroid): arma la APK de Isla en Linux, sin Mac. Las piezas que solo arma
+# Xcode (lo que corre dentro de iOS y los Metal bundles) salen de la APK beta oficial de iDroid
+# hecha del mismo commit (b085237), guardadas en ios.tar en la versión «piezas-ios-b085237» de
+# este repositorio y comprobadas por su sha256. El resto se arma acá, como en el original.
 name: APK
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
-    paths-ignore: ['site/**', '**/*.md', '.github/workflows/site.yml', '.github/workflows/issues.yml', '.github/workflows/pr-review.yml', '.github/workflows/docker.yml', '.github/workflows/cache-prune.yml', '.github/ISSUE_TEMPLATE/**', '.github/scripts/**', '.github/prompts/**']
-  pull_request:
-    paths-ignore: ['site/**', '**/*.md', '.github/workflows/site.yml', '.github/workflows/issues.yml', '.github/workflows/pr-review.yml', '.github/workflows/docker.yml', '.github/workflows/cache-prune.yml', '.github/ISSUE_TEMPLATE/**', '.github/scripts/**', '.github/prompts/**']
+    branches: [isla]
   workflow_dispatch:
 
 # A pull request's newer push ends its older run. A run on main or a tag goes to its end: it is
@@ -55,90 +29,7 @@ env:
   XCODE_VERSION: "27.2"
 
 jobs:
-  ios-kept:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      key: ${{ steps.key.outputs.key }}
-      hit: ${{ steps.kept.outputs.cache-hit }}
-    steps:
-      - uses: actions/checkout@v7
-      # git's own list of those files (path, mode, content), so that a renamed source is another
-      # key as a changed one is. Not scripts/gpu-sources.sh: a change to it changes no source.
-      - id: key
-        run: |
-          INPUTS=$(git ls-files -s -- guest site/idroid-logo.svg scripts/build-camera.sh \
-            scripts/build-audio.sh scripts/build-installer.sh scripts/build-dns.sh \
-            scripts/build-location.sh \
-            scripts/build-gpu.sh gpu/env.sh gpu/sources.lock gpu/patches/reims-vgpu gpu/bundle)
-          [ -n "$INPUTS" ]
-          echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
-        id: kept
-        with:
-          path: build/ios
-          key: ${{ steps.key.outputs.key }}
-          lookup-only: true
-
-  ios:
-    needs: ios-kept
-    if: needs.ios-kept.outputs.hit != 'true'
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Xcode
-        run: |
-          DEVELOPER_DIR="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
-          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          DEVELOPER_DIR="$DEVELOPER_DIR" xcrun --sdk iphoneos --show-sdk-version
-
-      # The Metal bundles are built from reims-vgpu's guest sources and gpu/bundle alone: kept by
-      # themselves as well, so that a change to guest/ does not build them again.
-      - uses: actions/cache@v6
-        id: bundle
-        with:
-          path: |
-            build/gpu/bundle/reims-graphics.bundle
-            build/gpu/bundle-watch/reims-graphics.bundle
-            build/gpu/bundle-mac/reims-graphics.bundle
-          key: bundle-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('gpu/sources.lock', 'gpu/patches/reims-vgpu/**', 'gpu/bundle/**', 'gpu/env.sh', 'scripts/build-gpu.sh') }}
-
-      - name: Camera provider, speaker driver, IPA installer, DNS bridge and location daemon
-        run: |
-          scripts/build-camera.sh
-          scripts/build-audio.sh
-          scripts/build-installer.sh
-          scripts/build-dns.sh
-          scripts/build-location.sh
-      - name: Metal bundles
-        if: steps.bundle.outputs.cache-hit != 'true'
-        run: |
-          scripts/gpu-sources.sh reims-vgpu
-          JOBS=$(sysctl -n hw.ncpu) scripts/build-gpu.sh bundle
-
-      # One archive, which keeps the files' modes as they are: an artifact's files lose them.
-      - name: Pack
-        run: |
-          mkdir -p build/ios
-          tar -cf build/ios/ios.tar -C build camera guest-audio guest-audio-mac guest-installer guest-dns \
-            guest-location \
-            gpu/bundle/reims-graphics.bundle gpu/bundle-watch/reims-graphics.bundle \
-            gpu/bundle-mac/reims-graphics.bundle
-          ls -l build/ios
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ios
-          path: build/ios/
-          retention-days: 1
-          if-no-files-found: error
-
   build:
-    needs: [ios-kept, ios]
-    # ios skipped is the kept parts found; without this a skipped need skips this.
-    if: >-
-      !cancelled() && needs.ios-kept.result == 'success'
-      && (needs.ios.result == 'success' || needs.ios.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
@@ -165,6 +56,19 @@ jobs:
         with:
           go-version-file: tools/fwprep/go.mod
           cache-dependency-path: tools/fwprep/go.sum
+
+      # Isla: una prueba rápida al principio, para que un error en el código de la app o de fwprep
+      # se vea en minutos y no después de armar la GPU.
+      - name: "Isla: prueba rápida (Java y fwprep)"
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          JAR="$ANDROID_HOME/platforms/android-37.0/android.jar"
+          O=$(mktemp -d)
+          "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
+          "$BT/aapt2" link --debug-mode -o "$O/base.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" "$O/res.zip"
+          mkdir -p "$O/classes"
+          javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
+          (cd tools/fwprep && go build -o "$O/fwprep" . && go test -run 'Registry' . )
 
       # The built GPU library, compile helper and headers (build/gpu/dist, ~10 MB with DWARF
       # stripped): kept per pinned sources, patches and build script. Where it hits (most runs),
@@ -239,27 +143,14 @@ jobs:
       - name: ikernel
         run: scripts/build.sh
 
-      # What `ios` has just made, or the kept one, which is kept here: saved and read on Linux
-      # alike, and only after `ios` passed. Kept parts that went between ios-kept's look and this
-      # (GitHub drops old caches) leave no artifact to take either, and the download fails: run
-      # it again.
-      - uses: actions/cache/restore@v6
-        id: kept
-        with:
-          path: build/ios
-          key: ${{ needs.ios-kept.outputs.key }}
-      - uses: actions/download-artifact@v8
-        if: steps.kept.outputs.cache-hit != 'true'
-        with:
-          name: ios
-          path: build/ios
-      - uses: actions/cache/save@v6
-        if: steps.kept.outputs.cache-hit != 'true'
-        with:
-          path: build/ios
-          key: ${{ needs.ios-kept.outputs.key }}
-      - name: Camera provider, speaker driver, IPA installer, DNS bridge and Metal bundles (from ios)
+      - name: Piezas de iOS (de la APK beta oficial de b085237)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IOS_SHA256: ${{ vars.IOS_TAR_SHA256 }}
         run: |
+          mkdir -p build/ios
+          gh release download piezas-ios-b085237 -R "$GITHUB_REPOSITORY" -p ios.tar -D build/ios
+          echo "$IOS_SHA256  build/ios/ios.tar" | sha256sum -c -
           tar -xf build/ios/ios.tar -C build
           tar -tf build/ios/ios.tar | cut -d/ -f1-3 | sort -u
 
@@ -330,8 +221,7 @@ jobs:
           # Every part is in it: build-apk.sh only warns about a missing one.
           if grep '^build-apk.sh: no' build/apk.log; then exit 1; fi
           echo "version=$(sed -n 's/^build-apk.sh: version \([^ ]*\) .*/\1/p' build/apk.log)" >> "$GITHUB_OUTPUT"
-          NAME=iDroid-${GITHUB_REF_NAME//\//-}
-          [[ "$GITHUB_REF" == refs/tags/* ]] || NAME=iDroid-$(git rev-parse --short HEAD)
+          NAME=Isla-$(git rev-parse --short HEAD)
           mkdir -p out && cp build/apk/idroid.apk "out/$NAME.apk"
           (cd out && sha256sum "$NAME.apk" | tee "$NAME.apk.sha256")
           echo "NAME=$NAME" >> "$GITHUB_ENV"
@@ -341,113 +231,10 @@ jobs:
           CP="build/apk/classes:$ANDROID_HOME/platforms/android-37.0/android.jar"
           mkdir -p build/gpu-tests
           javac --release 8 -Xlint:-options -cp "$CP" -d build/gpu-tests tests/android/GpuDriverTest.java
-          java -cp "build/gpu-tests:$CP" dev.idroid.panel.GpuDriverTest
+          java -cp "build/gpu-tests:$CP" local.isla.panel.GpuDriverTest
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.NAME }}
           path: out/
           if-no-files-found: error
-
-  # Both publishing jobs say build's result themselves: the implicit success() looks at every job
-  # before, and ios, skipped where its parts are kept, would skip them too.
-  release:
-    if: >-
-      !cancelled() && needs.build.result == 'success' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: write   # to start the Issues workflow's look at what the release fixed
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: iDroid-*   # the APK's, not ios's parts
-          path: out
-          merge-multiple: true
-      # A release this job publishes raises no release event (GitHub starts no workflow for
-      # what github.token does, except a dispatch), so it asks the Issues workflow itself. One
-      # a person published has raised that event already.
-      - name: Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          TAG=$GITHUB_REF_NAME
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/*.apk --clobber
-          else
-            gh release create "$TAG" out/*.apk --title "iDroid ${TAG#v}" --latest --generate-notes \
-              --verify-tag
-            gh workflow run issues.yml --ref "${{ github.event.repository.default_branch }}" -f release_tag="$TAG" \
-              || echo "::warning::could not start the Issues workflow for $TAG"
-          fi
-
-  # A build of main as the beta: the APK first, then the name that says its version, so the
-  # app never offers a version whose APK is not there yet. Its notes, in English and Chinese
-  # as a release's (UpdateCheck.notes), list main's commits since the latest release.
-  beta:
-    if: >-
-      !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main'
-      && needs.build.outputs.signed == 'true'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: iDroid-*   # the APK's, not ios's parts
-          path: out
-          merge-multiple: true
-      - name: Beta
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          set -euo pipefail
-          TAG=beta
-          [ -n "$VERSION" ]
-          mkdir beta
-          mv out/*.apk beta/iDroid-beta.apk
-          (cd beta && sha256sum iDroid-beta.apk | tee iDroid-beta.apk.sha256)
-          SHORT=${GITHUB_SHA:0:7}
-          LATEST=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
-          LOG=""
-          if [ -n "$LATEST" ]; then
-            gh api "repos/$GH_REPO/compare/$LATEST...$GITHUB_SHA" \
-              --jq '{total: .total_commits, log: [.commits[] | .commit.message | split("\n")[0]]}' > compare.json
-            TOTAL=$(jq .total compare.json)
-            LOG=$(jq -r '.log | reverse | .[:50][] | "- " + .' compare.json)
-            [ "$TOTAL" -le 50 ] || LOG="$LOG"$'\n'"- … ($((TOTAL - 50)) more)"
-            CMP="https://github.com/$GH_REPO/compare/$LATEST...$GITHUB_SHA"
-          fi
-          {
-            echo "Built from main at $SHORT, as every change to main is. Published without being tested."
-            echo
-            echo "It installs over a release. Going back to the release of the same number does not (Android does not install an older version over a newer one): turning beta builds off in the settings keeps this one until the next release."
-            if [ -n "$LOG" ]; then
-              echo; echo "Changes since ${LATEST#v} ([all]($CMP)):"; echo; echo "$LOG"
-            fi
-            echo; echo "---"; echo
-            echo "由 main 的 $SHORT 构建：main 每次更新都会构建一个测试版。发布前未经测试。"
-            echo
-            echo "可以覆盖安装在正式版上；但不能退回同版本号的正式版（安卓不能用旧版本覆盖安装新版本）：在设置中关闭测试版后，这个版本会保留到下一个正式版。"
-            if [ -n "$LOG" ]; then
-              echo; echo "自 ${LATEST#v} 以来的改动（[全部]($CMP)）："; echo; echo "$LOG"
-            fi
-          } > notes.md
-          # The tag at this commit: moved where it is, made the first time.
-          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-          else
-            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
-          fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" beta/iDroid-beta.apk beta/iDroid-beta.apk.sha256 --clobber
-            gh release edit "$TAG" --prerelease --latest=false --title "iDroid beta $VERSION" --notes-file notes.md
-          else
-            gh release create "$TAG" beta/iDroid-beta.apk beta/iDroid-beta.apk.sha256 --verify-tag \
-              --prerelease --latest=false --title "iDroid beta $VERSION" --notes-file notes.md
-          fi

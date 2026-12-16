@@ -12,8 +12,8 @@
     <string name="back">Back</string>
     <string name="retry">Check again</string>
 
-    <string name="welcome_title">Welcome to iDroid</string>
-    <string name="welcome_body">iDroid runs iOS, the operating system for iPhone, inside this app.</string>
+    <string name="welcome_title">Welcome to Isla</string>
+    <string name="welcome_body">Isla runs iOS, the operating system for iPhone, inside this app.</string>
     <string name="welcome_note">The firmware is downloaded from Apple\'s servers and prepared once; you can leave the app meanwhile. It is Apple\'s software: by downloading it you agree to use it under Apple\'s license.</string>
     <string name="welcome_start">Start</string>
     <string name="welcome_choose">Choose what to run. The others can be added later, in Settings.</string>
@@ -79,13 +79,13 @@
     <string name="phantom_adb_xiaomi">On Xiaomi, Redmi and POCO phones first turn on <b>USB debugging (Security settings)</b> in Developer options: without it the last command is refused.</string>
     <string name="phantom_adb_note">The app cannot read the limit ADB sets. A device restart may undo it; if iOS stops after a restart, run the commands again.</string>
     <string name="battery_item">Battery optimization</string>
-    <string name="battery_off">Off for iDroid</string>
+    <string name="battery_off">Off for Isla</string>
     <string name="battery_on">On: Android may stop the download or iOS in the background</string>
     <string name="battery_allow">Allow running in the background</string>
-    <string name="vendor_hint">On some phones (Xiaomi, Huawei, OPPO, vivo…) also allow iDroid to auto-start and to run in the background in the system\'s app settings.</string>
+    <string name="vendor_hint">On some phones (Xiaomi, Huawei, OPPO, vivo…) also allow Isla to auto-start and to run in the background in the system\'s app settings.</string>
 
     <string name="firmware_title">iOS firmware</string>
-    <string name="firmware_body">%5$s %1$s (%2$s) for %3$s, from Apple\'s servers: %4$s to download, only the parts iDroid uses.</string>
+    <string name="firmware_body">%5$s %1$s (%2$s) for %3$s, from Apple\'s servers: %4$s to download, only the parts Isla uses.</string>
     <string name="firmware_installed">The firmware is installed.</string>
     <string name="firmware_metered">This is a metered connection (mobile data?). The download is %1$s.</string>
     <string name="firmware_download">Download</string>
@@ -128,8 +128,8 @@
 
 
     <string name="first_boot_title">The first start</string>
-    <string name="first_boot_body">The first start of iOS builds its app registry and Home Screen. That takes <b>about a minute</b>. Later starts are faster.\n\n• Keep iDroid open and the screen on. Do not swipe it away from the recent apps: that may interrupt setup.\n• Better plugged in: it works the processor hard.\n• Android\'s back gesture from the left edge is iOS\'s back. The volume keys are the iPhone\'s.</string>
-    <string name="first_boot_body_mac">The first start of macOS boots to LoginWindow and builds the desktop session. That takes <b>about a minute</b>. Later starts are faster.\n\n• Sign in at LoginWindow with account <b>darwin</b> and initial password <b>darwin</b>.\n• Touch works directly on the screen by default. Pull down (or tap) the small notch tab at the top-center to open the Mac bar and switch live between native touch and <b>Trackpad</b> mode (one finger moves the pointer, tap to click, hold half a second then slide to drag, two fingers to right-click or scroll).\n• Open the Android keyboard and Mac modifier keys from the top bar or the floating <b>⌨</b> button in the bottom-right corner (which can be hidden in Settings).\n• Keep iDroid open and the screen on. Better plugged in: it works the processor hard.</string>
+    <string name="first_boot_body">The first start of iOS builds its app registry and Home Screen. That takes <b>about a minute</b>. Later starts are faster.\n\n• Keep Isla open and the screen on. Do not swipe it away from the recent apps: that may interrupt setup.\n• Better plugged in: it works the processor hard.\n• Android\'s back gesture from the left edge is iOS\'s back. The volume keys are the iPhone\'s.</string>
+    <string name="first_boot_body_mac">The first start of macOS boots to LoginWindow and builds the desktop session. That takes <b>about a minute</b>. Later starts are faster.\n\n• Sign in at LoginWindow with account <b>darwin</b> and initial password <b>darwin</b>.\n• Touch works directly on the screen by default. Pull down (or tap) the small notch tab at the top-center to open the Mac bar and switch live between native touch and <b>Trackpad</b> mode (one finger moves the pointer, tap to click, hold half a second then slide to drag, two fingers to right-click or scroll).\n• Open the Android keyboard and Mac modifier keys from the top bar or the floating <b>⌨</b> button in the bottom-right corner (which can be hidden in Settings).\n• Keep Isla open and the screen on. Better plugged in: it works the processor hard.</string>
     <string name="first_boot_start">Start iOS</string>
     <string name="first_boot_no_firmware">The firmware is not installed yet.</string>
 
@@ -139,7 +139,7 @@
 
     <string name="notification_channel">Firmware download</string>
     <string name="notification_title">Downloading the iOS firmware</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to Isla or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">Install IPA</string>
     <string name="ipa_pick_detail">Choose a local .ipa or .tipa file to install in %1$s</string>
     <string name="share_install">iDroid Assistant</string>
@@ -155,13 +155,13 @@
     <string name="helper_install_pad">Install iDroid Assistant to open shared IPA and TIPA files on iPad?</string>
     <string name="helper_remove_pad">Uninstall iDroid Assistant and its iPad share extension?</string>
     <string name="helper_unavailable">This build does not include iDroid Assistant.</string>
-    <string name="helper_install_confirm">Install iDroid Assistant in iOS? It replaces iDroid Clip.</string>
+    <string name="helper_install_confirm">Install iDroid Assistant in iOS? It replaces Isla Clip.</string>
     <string name="helper_remove_confirm">Uninstall iDroid Assistant? This removes clipboard transfers and the iOS share extension.</string>
     <string name="helper_install">Install</string>
     <string name="helper_update">Update assistant</string>
     <string name="helper_remove">Uninstall</string>
     <string name="helper_offline">Start iOS before uninstalling the assistant</string>
-    <string name="share_pending">Installing in iOS. Wait for the iDroid icon.</string>
+    <string name="share_pending">Installing in iOS. Wait for the Isla icon.</string>
     <string name="share_failed">Cannot load iDroid Assistant</string>
     <string name="ipa_no_picker">No file picker available.</string>
     <string name="ipa_invalid_selection">Cannot read the selection. Choose a local IPA file.</string>
@@ -169,7 +169,7 @@
     <string name="ipa_not_ipa">Select an IPA or TIPA file: %1$s</string>
     <string name="ipa_not_zip">%1$s is not an IPA file (not a ZIP archive).</string>
     <string name="ipa_no_payload">%1$s has no app in it (no Payload folder).</string>
-    <string name="ipa_no_ios">Set up iOS in iDroid first.</string>
+    <string name="ipa_no_ios">Set up iOS in Isla first.</string>
     <string name="ipa_storage_full">Storage filled up while unpacking the IPA. Free space and try again.</string>
     <string name="ipa_no_space">Not enough storage: %1$s needed, %2$s free.</string>
     <string name="ipa_phone_only">Apps are installed on the iPhone or the iPad: switch to one in Settings first.</string>
@@ -197,7 +197,7 @@
     <string name="settings_language">Language</string>
     <string name="settings_language_app">App language</string>
     <string name="settings_language_system">System default</string>
-    <string name="settings_language_note">The iDroid interface uses this language.</string>
+    <string name="settings_language_note">The Isla interface uses this language.</string>
     <string name="settings_language_guest">Guest system language</string>
     <string name="settings_language_guest_system">Follow Android</string>
     <string name="settings_language_guest_note">The guest system uses this language at the next boot.</string>
@@ -217,10 +217,10 @@
     <string name="settings_status_room_off">The picture reaches the top edge; Android\'s status bar swipe can take swipes and taps there</string>
     <string name="location_access">Android location permission</string>
     <string name="location_allowed">Allowed. Each app also needs permission in the guest.</string>
-    <string name="location_denied">Off. To use your location in Maps, open Permissions → Location and allow access while using iDroid.</string>
+    <string name="location_denied">Off. To use your location in Maps, open Permissions → Location and allow access while using Isla.</string>
     <string name="settings_camera">iPhone camera</string>
     <string name="settings_camera_detail">Turn off to reduce memory and GPU use when you don’t need the camera. Takes effect the next time iOS starts.</string>
-    <string name="camera_permission_off">Allow camera access in iDroid’s Android app settings.</string>
+    <string name="camera_permission_off">Allow camera access in Isla’s Android app settings.</string>
     <string name="camera_wide">Prefer ultra wide</string>
     <string name="camera_wide_detail">Use the widest view when the iPhone rear camera next opens. The zoom labels in iOS stay the same.</string>
     <string name="settings_pip">Picture-in-picture</string>
@@ -253,9 +253,9 @@
     <string name="settings_delete_system_failed">Not all of the system could be deleted.</string>
     <string name="settings_delete_system_installing">An app is being installed. Try again when it is done.</string>
     <string name="settings_shutdown_all">Shut down all instances</string>
-    <string name="settings_shutdown_all_detail">Stop every running iDroid system and close the app to free its memory</string>
+    <string name="settings_shutdown_all_detail">Stop every running Isla system and close the app to free its memory</string>
     <string name="settings_shutdown_all_confirm">Shut down all instances?</string>
-    <string name="settings_shutdown_all_confirm_detail">Every running iDroid system stops and the app closes. Installed apps and data stay.</string>
+    <string name="settings_shutdown_all_confirm_detail">Every running Isla system stops and the app closes. Installed apps and data stay.</string>
     <string name="settings_shutdown_all_action">Shut down</string>
     <string name="settings_mac_touch">macOS touch input</string>
     <string name="settings_mac_touchscreen">Native touchscreen</string>
@@ -297,13 +297,13 @@
     <string name="logs_failed">Could not collect the logs: %1$s</string>
     <string name="settings_about">About</string>
     <string name="settings_licenses">Licenses</string>
-    <string name="about_body">iDroid runs the system of an iPhone, iOS, inside an Android app, directly on this device\'s processor.</string>
+    <string name="about_body">Isla runs the system of an iPhone, iOS, inside an Android app, directly on this device\'s processor.</string>
     <string name="about_site">Website</string>
     <string name="about_source">Source code</string>
     <string name="about_releases">All releases</string>
-    <string name="about_firmware">The iOS firmware is Apple\'s software, downloaded from Apple\'s servers and used under Apple\'s license; iDroid contains none of it. iDroid is not affiliated with Apple or Google.</string>
-    <string name="about_trademark">The name iDroid and its picture are the project\'s: the license of the code grants no rights to them (TRADEMARKS.md in the source).</string>
-    <string name="licenses_body">iDroid is free software: you can pass it on and change it under the GNU General Public License, version 3 or (at your option) any later version. It comes with no warranty.</string>
+    <string name="about_firmware">The iOS firmware is Apple\'s software, downloaded from Apple\'s servers and used under Apple\'s license; Isla contains none of it. Isla is not affiliated with Apple or Google.</string>
+    <string name="about_trademark">The name Isla and its picture are the project\'s: the license of the code grants no rights to them (TRADEMARKS.md in the source).</string>
+    <string name="licenses_body">Isla is free software: you can pass it on and change it under the GNU General Public License, version 3 or (at your option) any later version. It comes with no warranty.</string>
     <string name="licenses_gpl">GNU General Public License</string>
     <string name="licenses_notices">Notices of the parts</string>
     <string name="licenses_components">Parts from others</string>
@@ -311,7 +311,7 @@
     <string name="licenses_missing">This build has no %1$s.</string>
 
     <!-- New versions (UpdateCheck). -->
-    <string name="update_title">iDroid %1$s is available (this is %2$s)</string>
+    <string name="update_title">Isla %1$s is available (this is %2$s)</string>
     <string name="update_title_beta">Beta build %1$s is available (this is %2$s)</string>
     <string name="update_no_notes">This release has no notes.</string>
     <string name="update_download">Download</string>
@@ -368,7 +368,7 @@
     <string name="settings_tweaks_detail">Load installed tweaks into SpringBoard and guest apps on next boot</string>
     <string name="settings_tweaks_confirm">Enable tweak injection?</string>
     <string name="settings_tweaks_enable">Enable injection</string>
-    <string name="settings_tweaks_warning">Off by default. This setting takes effect on the next boot and only loads tweaks if a compatible injector and tweaks are installed. Tweaks run inside SpringBoard and guest apps. They can read or change guest data, cause crashes, or prevent the guest system from starting. Install only tweaks you trust and that support this iOS version.\n\nAfter repeated SpringBoard crashes, iDroid tries to start it without tweaks and shows a safe mode notice; this may not recover every failure. To recover, turn this switch off and restart the guest system, then remove the problem tweak in Sileo. Turning the switch off does not uninstall packages or undo their changes.</string>
+    <string name="settings_tweaks_warning">Off by default. This setting takes effect on the next boot and only loads tweaks if a compatible injector and tweaks are installed. Tweaks run inside SpringBoard and guest apps. They can read or change guest data, cause crashes, or prevent the guest system from starting. Install only tweaks you trust and that support this iOS version.\n\nAfter repeated SpringBoard crashes, Isla tries to start it without tweaks and shows a safe mode notice; this may not recover every failure. To recover, turn this switch off and restart the guest system, then remove the problem tweak in Sileo. Turning the switch off does not uninstall packages or undo their changes.</string>
     <string name="safemode_channel">Safe mode alerts</string>
     <string name="safemode_title">Booted in Safe Mode</string>
     <string name="safemode_body_culprit">SpringBoard crashed repeatedly with tweaks enabled, so tweaks were temporarily disabled.\n\nSuspected tweak: %1$s\n\nOpen Sileo to remove this tweak.</string>

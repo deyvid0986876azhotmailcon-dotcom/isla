@@ -13,7 +13,7 @@
     <string name="net_consent">Jaringan sistem tamu belum diuji. Jalankan pemeriksaan di dalam %1$s? Ini akan memeriksa antarmuka, menguji resolusi DNS example.com, dan mengirim permintaan HTTPS HEAD ke https://example.com/ tanpa cookie, kredensial, atau file. Situs tersebut dapat melihat alamat IP publik Anda.</string>
     <string name="net_run">Jalankan pemeriksaan</string>
     <string name="net_not_running">Sistem tamu belum diuji. Mulai sistem yang dipilih lalu coba lagi.</string>
-    <string name="net_unavailable">Tidak ada hasil dari sistem tamu. Pastikan sistem tamu menjalankan versi helper iDroid yang sesuai.</string>
+    <string name="net_unavailable">Tidak ada hasil dari sistem tamu. Pastikan sistem tamu menjalankan versi helper Isla yang sesuai.</string>
     <string name="net_in_progress">Memeriksa %s…</string>
     <string name="net_busy">Pemeriksaan sebelumnya masih berjalan di %s. Coba lagi nanti.</string>
     <string name="net_previous">Pemeriksaan sebelumnya\n\n%s</string>

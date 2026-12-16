@@ -6,6 +6,6 @@
     <string name="phone_quality">描画品質</string>
     <string name="phone_quality_no_clock">ステータスバーに時計を表示しない</string>
     <string name="phone_points">幅 %1$d pt · 値が小さいほど表示が大きくなります</string>
-    <string name="phone_next_boot">保存しました。適用するには Android のアプリ設定から iDroid を強制停止して開き直してください。デフォルトは 390 pt・3× です。</string>
+    <string name="phone_next_boot">保存しました。適用するには Android のアプリ設定から Isla を強制停止して開き直してください。デフォルトは 390 pt・3× です。</string>
     <string name="phone_quality_auto">自動 · 起動時に Android のバッテリーセーバーがオンなら 2×、それ以外は 3×</string>
 </resources>

@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">Mikrofon</string>
     <string name="mic_disabled">Kapalı · Mikrofon bir sonraki iOS başlatmasında gizlenecek.</string>
-    <string name="mic_enabled">Açık · Bir sonraki iOS başlatmasından itibaren iDroid odaktayken kullanılabilir.</string>
-    <string name="mic_denied">Android ayarlarında iDroid için mikrofon erişimine izin verin, sonra buraya dönüp mikrofonu açın.</string>
+    <string name="mic_enabled">Açık · Bir sonraki iOS başlatmasından itibaren Isla odaktayken kullanılabilir.</string>
+    <string name="mic_denied">Android ayarlarında Isla için mikrofon erişimine izin verin, sonra buraya dönüp mikrofonu açın.</string>
     <string name="mic_revoked">Açık, izin eksik. Kapatmak için dokunun.</string>
 </resources>

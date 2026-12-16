@@ -13,7 +13,7 @@
     <string name="net_consent">客體網路尚未測試。要在 %1$s 內執行診斷嗎？將檢查網路介面、解析 example.com，並向 https://example.com/ 傳送 HTTPS HEAD 請求。請求不攜帶 Cookie、憑據或檔案，網站可看到你的公網 IP 地址。</string>
     <string name="net_run">開始診斷</string>
     <string name="net_not_running">客體網路未測試，請啟動所選系統後重試。</string>
-    <string name="net_unavailable">未收到客體診斷結果，請確認系統已啟動並正在執行新版 iDroid 輔助服務。</string>
+    <string name="net_unavailable">未收到客體診斷結果，請確認系統已啟動並正在執行新版 Isla 輔助服務。</string>
     <string name="net_in_progress">正在檢查 %s 的網路…</string>
     <string name="net_busy">%s 內的上一次診斷仍在執行，請稍後重試。</string>
     <string name="net_previous">上一次的診斷結果\n\n%s</string>

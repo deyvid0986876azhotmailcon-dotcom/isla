@@ -13,7 +13,7 @@
     <string name="net_consent">Guest network not tested yet. Run a check inside %1$s? It will check the interface, resolve example.com and send an HTTPS HEAD request to https://example.com/ without cookies, credentials or files. The site can see your public IP address.</string>
     <string name="net_run">Run check</string>
     <string name="net_not_running">Guest not tested. Start the selected system and try again.</string>
-    <string name="net_unavailable">No guest result. Check that the guest is running the current version of the iDroid helper.</string>
+    <string name="net_unavailable">No guest result. Check that the guest is running the current version of the Isla helper.</string>
     <string name="net_in_progress">Checking %s…</string>
     <string name="net_busy">A previous check is still running in %s. Try again later.</string>
     <string name="net_previous">Previous check\n\n%s</string>

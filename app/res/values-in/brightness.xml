@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="panel_brightness">Kecerahan iDroid</string>
+    <string name="panel_brightness">Kecerahan Isla</string>
     <string name="panel_brightness_follow">Ikuti kecerahan sistem</string>
     <string name="panel_guest">Gunakan kecerahan tamu</string>
     <string name="panel_guest_detail">Saat tamu berjalan, gunakan penggeser Pusat Kontrol sebagai pengganti pengaturan di atas. Hanya berlaku untuk jendela ini.</string>

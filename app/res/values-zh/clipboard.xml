@@ -6,5 +6,5 @@
     <string name="clip_failed">没有文字或剪贴板不可用</string>
     <string name="clip_long">文字超过 4087 个 UTF-8 字节</string>
     <string name="clip_title">剪贴板</string>
-    <string name="clip_detail">通过 iDroid 助手传递纯文本</string>
+    <string name="clip_detail">通过 Isla 助手传递纯文本</string>
 </resources>

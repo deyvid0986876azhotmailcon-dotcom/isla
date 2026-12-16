@@ -3,5 +3,5 @@
     <string name="safe_start">Mulai dalam mode aman</string>
     <string name="safe_detail">Simpan pekerjaan Anda terlebih dahulu. Kali ini sistem dimulai dengan render CPU, melewatkan penyiapan kamera, serta mengabaikan argumen kernel dan perintah startup khusus. Mulai ulang berikutnya akan kembali menggunakan pengaturan normal Anda.</string>
     <string name="safe_failed">Tidak dapat memulai mode aman.</string>
-    <string name="safe_setup">Selesaikan penyiapan iDroid sebelum memulai dalam mode aman.</string>
+    <string name="safe_setup">Selesaikan penyiapan Isla sebelum memulai dalam mode aman.</string>
 </resources>

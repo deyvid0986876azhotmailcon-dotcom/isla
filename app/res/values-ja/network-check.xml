@@ -13,7 +13,7 @@
     <string name="net_consent">ゲストのネットワークはまだテストされていません。%1$s 内でチェックを実行しますか？ インターフェースの確認、example.com の名前解決、および Cookie・認証情報・ファイルを含まない https://example.com/ への HTTPS HEAD リクエストを送信します。接続先サイトにはあなたのパブリック IP アドレスが見えます。</string>
     <string name="net_run">診断を実行</string>
     <string name="net_not_running">ゲストは未テストです。選択中のシステムを起動してから再試行してください。</string>
-    <string name="net_unavailable">ゲストから結果を取得できませんでした。ゲスト側で最新版の iDroid ヘルパーが動作しているか確認してください。</string>
+    <string name="net_unavailable">ゲストから結果を取得できませんでした。ゲスト側で最新版の Isla ヘルパーが動作しているか確認してください。</string>
     <string name="net_in_progress">%s を診断中…</string>
     <string name="net_busy">%s で前回の診断がまだ実行中です。しばらくしてから再試行してください。</string>
     <string name="net_previous">前回の診断\n\n%s</string>

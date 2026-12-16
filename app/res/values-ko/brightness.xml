@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="panel_brightness">iDroid 밝기</string>
+    <string name="panel_brightness">Isla 밝기</string>
     <string name="panel_brightness_follow">시스템 밝기 따르기</string>
     <string name="panel_guest">게스트 밝기 사용</string>
     <string name="panel_guest_detail">실행 중에는 위 설정 대신 제어 센터에서 이 창의 밝기만 조절합니다.</string>

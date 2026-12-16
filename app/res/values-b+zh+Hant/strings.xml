@@ -11,8 +11,8 @@
     <string name="back">上一步</string>
     <string name="retry">重新檢測</string>
 
-    <string name="welcome_title">歡迎使用 iDroid</string>
-    <string name="welcome_body">iDroid 在這個 App 裡執行 iPhone 的系統 iOS。</string>
+    <string name="welcome_title">歡迎使用 Isla</string>
+    <string name="welcome_body">Isla 在這個 App 裡執行 iPhone 的系統 iOS。</string>
     <string name="welcome_note">韌體從 Apple 的伺服器下載並做準備，只需一次，期間可以離開 App。韌體是 Apple 的軟體，下載即表示你同意按 Apple 的許可協議使用它。</string>
     <string name="welcome_start">開始</string>
     <string name="welcome_choose">選擇要執行的系統。其他系統以後可以在設定裡新增。</string>
@@ -76,13 +76,13 @@
     <string name="phantom_adb_xiaomi">小米、紅米、POCO 手機需先在開發者選項中開啟<b>USB 除錯（安全設定）</b>，否則最後一條命令會被拒絕。</string>
     <string name="phantom_adb_note">App 讀不到 ADB 設定的限制。重啟手機後設定可能失效；如果重啟後 iOS 被結束，請再執行一次。</string>
     <string name="battery_item">電池最佳化</string>
-    <string name="battery_off">已對 iDroid 關閉</string>
+    <string name="battery_off">已對 Isla 關閉</string>
     <string name="battery_on">開啟中：Android 可能在後臺結束下載或 iOS</string>
     <string name="battery_allow">允許後臺執行</string>
-    <string name="vendor_hint">部分手機（小米、華為、OPPO、vivo 等）還需要在系統的應用設定中允許 iDroid 自啟動和後臺執行。</string>
+    <string name="vendor_hint">部分手機（小米、華為、OPPO、vivo 等）還需要在系統的應用設定中允許 Isla 自啟動和後臺執行。</string>
 
     <string name="firmware_title">iOS 韌體</string>
-    <string name="firmware_body">適用於 %3$s 的 %5$s %1$s（%2$s），來自 Apple 的伺服器：只下載 iDroid 用到的部分，共 %4$s。</string>
+    <string name="firmware_body">適用於 %3$s 的 %5$s %1$s（%2$s），來自 Apple 的伺服器：只下載 Isla 用到的部分，共 %4$s。</string>
     <string name="firmware_installed">韌體已安裝。</string>
     <string name="firmware_metered">當前是計費網路（移動資料？），下載量為 %1$s。</string>
     <string name="firmware_download">下載</string>
@@ -118,8 +118,8 @@
 
 
     <string name="first_boot_title">首次啟動</string>
-    <string name="first_boot_body">iOS 的首次啟動會建立應用註冊庫和主螢幕，<b>大約需要一分鐘</b>，以後啟動會更快。\n\n• 保持 iDroid 在前臺、螢幕常亮。不要從最近任務裡劃掉它：這可能會中斷設定。\n• 最好接上充電器：處理器會滿負荷工作。\n• 從左邊緣滑動的 Android 返回手勢就是 iOS 的返回；音量鍵就是 iPhone 的音量鍵。</string>
-    <string name="first_boot_body_mac">macOS 首次啟動會進入登入視窗並初始化桌面環境，<b>大約需要一分鐘</b>，以後啟動會更快。\n\n• 在登入視窗使用初始賬號 <b>darwin</b> 和密碼 <b>darwin</b> 登入。\n• 點選右下角懸浮的 <b>⌨</b> 按鈕可開啟 Android 鍵盤與 Mac 修飾鍵欄。\n• 螢幕作為相對觸控板使用：單指移動指標、輕點左鍵、雙指輕點右鍵或滾動。將指標移到視窗標題欄，單指按住半秒再滑動即可拖動視窗。\n• 保持 iDroid 在前臺、螢幕常亮，最好接上充電器。</string>
+    <string name="first_boot_body">iOS 的首次啟動會建立應用註冊庫和主螢幕，<b>大約需要一分鐘</b>，以後啟動會更快。\n\n• 保持 Isla 在前臺、螢幕常亮。不要從最近任務裡劃掉它：這可能會中斷設定。\n• 最好接上充電器：處理器會滿負荷工作。\n• 從左邊緣滑動的 Android 返回手勢就是 iOS 的返回；音量鍵就是 iPhone 的音量鍵。</string>
+    <string name="first_boot_body_mac">macOS 首次啟動會進入登入視窗並初始化桌面環境，<b>大約需要一分鐘</b>，以後啟動會更快。\n\n• 在登入視窗使用初始賬號 <b>darwin</b> 和密碼 <b>darwin</b> 登入。\n• 點選右下角懸浮的 <b>⌨</b> 按鈕可開啟 Android 鍵盤與 Mac 修飾鍵欄。\n• 螢幕作為相對觸控板使用：單指移動指標、輕點左鍵、雙指輕點右鍵或滾動。將指標移到視窗標題欄，單指按住半秒再滑動即可拖動視窗。\n• 保持 Isla 在前臺、螢幕常亮，最好接上充電器。</string>
     <string name="first_boot_start">啟動 iOS</string>
     <string name="first_boot_no_firmware">韌體還沒有安裝。</string>
 
@@ -129,30 +129,30 @@
 
     <string name="notification_channel">韌體下載</string>
     <string name="notification_title">正在下載 iOS 韌體</string>
-    <!-- 安裝分享給 iDroid 或用它開啟的 IPA 檔案（InstallActivity、Installer）。 -->
+    <!-- 安裝分享給 Isla 或用它開啟的 IPA 檔案（InstallActivity、Installer）。 -->
     <string name="ipa_pick">安裝 IPA</string>
     <string name="ipa_pick_detail">從安卓本地選擇 .ipa 或 .tipa 檔案並安裝到 %1$s</string>
-    <string name="share_install">iDroid 助手</string>
+    <string name="share_install">Isla 助手</string>
     <string name="share_detail">管理 iOS 助手，用於分享安裝 IPA、TIPA 和傳遞剪貼簿文字</string>
     <string name="share_detail_pad">管理 iPad 助手，用於分享安裝 IPA、TIPA 檔案</string>
-    <string name="helper_install_pad">在 iPad 中安裝 iDroid 助手，以便從分享選單安裝 IPA、TIPA 檔案？</string>
-    <string name="helper_remove_pad">是否解除安裝 iDroid 助手及其 iPad 分享擴充套件？</string>
-    <string name="helper_unavailable">此版本未包含 iDroid 助手。</string>
-    <string name="helper_install_confirm">在 iOS 中安裝 iDroid 助手？助手會替代原有的 iDroid Clip。</string>
-    <string name="helper_remove_confirm">是否解除安裝 iDroid 助手？解除安裝後將無法從 iOS 分享安裝包或傳遞剪貼簿文字。</string>
+    <string name="helper_install_pad">在 iPad 中安裝 Isla 助手，以便從分享選單安裝 IPA、TIPA 檔案？</string>
+    <string name="helper_remove_pad">是否解除安裝 Isla 助手及其 iPad 分享擴充套件？</string>
+    <string name="helper_unavailable">此版本未包含 Isla 助手。</string>
+    <string name="helper_install_confirm">在 iOS 中安裝 Isla 助手？助手會替代原有的 Isla Clip。</string>
+    <string name="helper_remove_confirm">是否解除安裝 Isla 助手？解除安裝後將無法從 iOS 分享安裝包或傳遞剪貼簿文字。</string>
     <string name="helper_install">安裝</string>
     <string name="helper_update">更新助手</string>
     <string name="helper_remove">解除安裝</string>
     <string name="helper_offline">請先啟動 iOS 再解除安裝助手</string>
-    <string name="share_pending">正在安裝，請等待 iOS 桌面出現 iDroid 圖示</string>
-    <string name="share_failed">無法載入 iDroid 助手</string>
+    <string name="share_pending">正在安裝，請等待 iOS 桌面出現 Isla 圖示</string>
+    <string name="share_failed">無法載入 Isla 助手</string>
     <string name="ipa_no_picker">無法開啟系統檔案選擇器</string>
     <string name="ipa_invalid_selection">無法讀取所選檔案，請重新選擇本地 IPA 檔案</string>
     <string name="ipa_target">安裝到 iOS</string>
     <string name="ipa_not_ipa">請選擇 IPA 或 TIPA 檔案：%1$s</string>
     <string name="ipa_not_zip">%1$s 不是 IPA 檔案（不是 ZIP 壓縮包）。</string>
     <string name="ipa_no_payload">%1$s 裡沒有 App（缺少 Payload 資料夾）。</string>
-    <string name="ipa_no_ios">請先在 iDroid 中完成 iOS 的設定。</string>
+    <string name="ipa_no_ios">請先在 Isla 中完成 iOS 的設定。</string>
     <string name="ipa_storage_full">解壓 IPA 時儲存空間已滿。請釋放空間後重試。</string>
     <string name="ipa_no_space">儲存空間不足：需要 %1$s，可用 %2$s。</string>
     <string name="ipa_phone_only">App 只能安裝到 iPhone 或 iPad：請先在設定中切換。</string>
@@ -186,10 +186,10 @@
     <string name="settings_nav_bar_off">隱藏；從底部邊緣滑動可能會讓它重新出現</string>
     <string name="location_access">Android 定位權限</string>
     <string name="location_allowed">已允許。仍需在客體系統中為各 App 授權。</string>
-    <string name="location_denied">未允許。如需在地圖中定位，請點一下此處，前往「權限 → 位置」，允許僅在使用 iDroid 時存取。</string>
+    <string name="location_denied">未允許。如需在地圖中定位，請點一下此處，前往「權限 → 位置」，允許僅在使用 Isla 時存取。</string>
     <string name="settings_camera">iPhone 相機</string>
     <string name="settings_camera_detail">不使用相機時可關閉此功能，減少記憶體和 GPU 佔用。下次啟動 iOS 時生效。</string>
-    <string name="camera_permission_off">請在 Android 的 iDroid 應用程式設定中允許使用相機。</string>
+    <string name="camera_permission_off">請在 Android 的 Isla 應用程式設定中允許使用相機。</string>
     <string name="camera_wide">優先使用超廣角</string>
     <string name="camera_wide_detail">下次開啟 iPhone 後置相機時使用最廣視角。iOS 中的變焦標籤維持不變。</string>
     <string name="settings_pip">畫中畫</string>
@@ -239,20 +239,20 @@
     <string name="logs_failed">收集日誌失敗：%1$s</string>
     <string name="settings_about">關於</string>
     <string name="settings_licenses">開源許可</string>
-    <string name="about_body">iDroid 在一個 Android App 裡執行 iPhone 的系統 iOS，直接跑在這臺裝置的處理器上。</string>
+    <string name="about_body">Isla 在一個 Android App 裡執行 iPhone 的系統 iOS，直接跑在這臺裝置的處理器上。</string>
     <string name="about_site">網站</string>
     <string name="about_source">原始碼</string>
     <string name="about_releases">所有版本</string>
-    <string name="about_firmware">iOS 韌體是 Apple 的軟體，從 Apple 的伺服器下載，按 Apple 的許可協議使用；iDroid 本身不含任何韌體。iDroid 與 Apple、Google 均無關聯。</string>
-    <string name="about_trademark">iDroid 的名稱和圖示屬於本專案：程式碼的許可證不授予對它們的任何權利（見原始碼中的 TRADEMARKS.md）。</string>
-    <string name="licenses_body">iDroid 是自由軟體：你可以按 GNU 通用公共許可證第 3 版或（由你選擇）任何更新的版本分發和修改它。它不提供任何擔保。</string>
+    <string name="about_firmware">iOS 韌體是 Apple 的軟體，從 Apple 的伺服器下載，按 Apple 的許可協議使用；Isla 本身不含任何韌體。Isla 與 Apple、Google 均無關聯。</string>
+    <string name="about_trademark">Isla 的名稱和圖示屬於本專案：程式碼的許可證不授予對它們的任何權利（見原始碼中的 TRADEMARKS.md）。</string>
+    <string name="licenses_body">Isla 是自由軟體：你可以按 GNU 通用公共許可證第 3 版或（由你選擇）任何更新的版本分發和修改它。它不提供任何擔保。</string>
     <string name="licenses_gpl">GNU 通用公共許可證</string>
     <string name="licenses_notices">各元件的許可宣告</string>
     <string name="licenses_components">第三方元件</string>
     <string name="licenses_robot">Android 機器人（Google）</string>
     <string name="licenses_missing">這個版本沒有 %1$s。</string>
 
-    <string name="update_title">iDroid %1$s 已釋出（當前 %2$s）</string>
+    <string name="update_title">Isla %1$s 已釋出（當前 %2$s）</string>
     <string name="update_title_beta">測試版 %1$s 已釋出（當前 %2$s）</string>
     <string name="update_no_notes">這個版本沒有更新說明。</string>
     <string name="update_download">下載</string>
@@ -299,7 +299,7 @@
     <string name="settings_tweaks_detail">下次啟動時將已安裝的外掛載入 SpringBoard 和客體應用程式</string>
     <string name="settings_tweaks_confirm">啟用外掛注入？</string>
     <string name="settings_tweaks_enable">啟用注入</string>
-    <string name="settings_tweaks_warning">預設關閉。此設定在下次啟動時生效，且僅在安裝了相容的注入器和外掛後才會載入外掛。外掛會在 SpringBoard 和客體應用程式中執行，可讀取或修改客體資料，也可能造成當機或無法啟動。請只安裝可信且相容此 iOS 版本的外掛。\n\nSpringBoard 連續當機後，iDroid 會嘗試不載入外掛啟動並顯示安全模式提醒；此措施無法解決所有故障。若需恢復，請關閉此開關並重新啟動客體系統，再到 Sileo 移除有問題的外掛。關閉開關不會解除安裝套件或撤銷其變更。</string>
+    <string name="settings_tweaks_warning">預設關閉。此設定在下次啟動時生效，且僅在安裝了相容的注入器和外掛後才會載入外掛。外掛會在 SpringBoard 和客體應用程式中執行，可讀取或修改客體資料，也可能造成當機或無法啟動。請只安裝可信且相容此 iOS 版本的外掛。\n\nSpringBoard 連續當機後，Isla 會嘗試不載入外掛啟動並顯示安全模式提醒；此措施無法解決所有故障。若需恢復，請關閉此開關並重新啟動客體系統，再到 Sileo 移除有問題的外掛。關閉開關不會解除安裝套件或撤銷其變更。</string>
     <string name="safemode_channel">安全模式提醒</string>
     <string name="safemode_title">SpringBoard 已進入安全模式</string>
     <string name="safemode_body_culprit">啟用外掛後 SpringBoard 反覆崩潰，已暫時停用外掛。\n\n疑似外掛：%1$s\n\n請開啟 Sileo 解除安裝該外掛，然後重新啟動主畫面。</string>

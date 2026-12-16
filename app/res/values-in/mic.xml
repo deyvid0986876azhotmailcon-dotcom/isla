@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">Mikrofon</string>
     <string name="mic_disabled">Nonaktif · Mikrofon akan disembunyikan saat iOS dimulai berikutnya.</string>
-    <string name="mic_enabled">Aktif · Tersedia sejak iOS dimulai berikutnya, selama jendela iDroid aktif.</string>
-    <string name="mic_denied">Izinkan akses mikrofon untuk iDroid di Pengaturan Android, lalu kembali ke sini dan aktifkan mikrofon.</string>
+    <string name="mic_enabled">Aktif · Tersedia sejak iOS dimulai berikutnya, selama jendela Isla aktif.</string>
+    <string name="mic_denied">Izinkan akses mikrofon untuk Isla di Pengaturan Android, lalu kembali ke sini dan aktifkan mikrofon.</string>
     <string name="mic_revoked">Aktif, tetapi izin mikrofon tidak ada. Ketuk untuk menonaktifkan.</string>
 </resources>

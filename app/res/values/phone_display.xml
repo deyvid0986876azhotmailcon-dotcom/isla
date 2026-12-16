@@ -8,6 +8,6 @@
     <string name="phone_pixel_perfect">Pixel-perfect display</string>
     <string name="phone_pixel_perfect_detail">Centers the iPhone display at 1:1 with black bars when it fits. Scales it down to fit smaller windows.</string>
     <string name="phone_points">%1$d pt wide · fewer points enlarge the interface</string>
-    <string name="phone_next_boot">Saved. Force stop iDroid in Android app settings and reopen it to apply. Default is 390 pt at 3×.</string>
+    <string name="phone_next_boot">Saved. Force stop Isla in Android app settings and reopen it to apply. Default is 390 pt at 3×.</string>
     <string name="phone_quality_auto">Auto · 2× with Android Battery Saver at boot, otherwise 3×</string>
 </resources>

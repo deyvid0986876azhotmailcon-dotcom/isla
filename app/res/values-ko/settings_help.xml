@@ -5,6 +5,6 @@
     <string name="settings_developer_diagnostics">개발자 진단</string>
     <string name="settings_help_button">%1$s 도움말</string>
     <string name="settings_refresh_help">자동은 Android가 허용하는 화면 주사율을 따릅니다. 60Hz나 30Hz로 제한하면 전력을 아낄 수 있지만 움직임이 덜 부드러울 수 있습니다. 게스트를 다음에 시작할 때 적용됩니다.</string>
-    <string name="settings_turnip_help">이 설정은 iDroid가 Turnip 그래픽 드라이버를 사용할 때만 적용됩니다. 검은 점이나 깨진 화면이 보이면 \'안전(UBWC 끔)\'을 선택하고 게스트를 다시 시작하세요.</string>
+    <string name="settings_turnip_help">이 설정은 Isla가 Turnip 그래픽 드라이버를 사용할 때만 적용됩니다. 검은 점이나 깨진 화면이 보이면 \'안전(UBWC 끔)\'을 선택하고 게스트를 다시 시작하세요.</string>
     <string name="settings_logs_help">\'로그 공유\'를 탭하면 이 기기에 ZIP 파일을 만들고 공유할 곳을 선택합니다. 파일에는 기기 정보, 파일 이름, 충돌 보고서가 들어 있을 수 있습니다. 공개적으로 올리기 전에 개인정보가 있는지 확인하세요. ZIP에는 이전 부팅 로그의 마지막 64 KiB가 포함될 수 있습니다.</string>
 </resources>

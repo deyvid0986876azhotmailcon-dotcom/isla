@@ -3,5 +3,5 @@
     <string name="safe_start">以安全模式启动</string>
     <string name="safe_detail">请先保存工作。本次启动使用 CPU 渲染，跳过相机初始化和自定义内核参数、启动命令；下次重启恢复原设置。</string>
     <string name="safe_failed">安全模式启动失败。</string>
-    <string name="safe_setup">请先完成 iDroid 设置，再以安全模式启动。</string>
+    <string name="safe_setup">请先完成 Isla 设置，再以安全模式启动。</string>
 </resources>

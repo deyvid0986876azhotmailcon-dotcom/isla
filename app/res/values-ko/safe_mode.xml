@@ -3,5 +3,5 @@
     <string name="safe_start">안전 모드로 시작</string>
     <string name="safe_detail">먼저 작업을 저장하세요. 이번 부팅은 CPU 렌더링을 사용하고, 카메라 설정을 건너뛰며, 사용자 지정 커널 인수와 시작 명령을 무시합니다. 다음 재시작부터는 일반 설정을 사용합니다.</string>
     <string name="safe_failed">안전 모드를 시작할 수 없습니다.</string>
-    <string name="safe_setup">안전 모드로 시작하기 전에 iDroid 설정을 마치세요.</string>
+    <string name="safe_setup">안전 모드로 시작하기 전에 Isla 설정을 마치세요.</string>
 </resources>

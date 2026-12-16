@@ -13,8 +13,8 @@
     <string name="back">戻る</string>
     <string name="retry">再確認</string>
 
-    <string name="welcome_title">iDroid へようこそ</string>
-    <string name="welcome_body">iDroid は、iPhone のオペレーティングシステムである iOS をこのアプリ内で実行します。</string>
+    <string name="welcome_title">Isla へようこそ</string>
+    <string name="welcome_body">Isla は、iPhone のオペレーティングシステムである iOS をこのアプリ内で実行します。</string>
     <string name="welcome_note">ファームウェアは Apple のサーバーからダウンロードされ、初回のみ準備処理を行います（処理中はアプリを閉じても構いません）。これは Apple のソフトウェアであり、ダウンロードすることで Apple のライセンス条件に従って使用することに同意したものとみなされます。</string>
     <string name="welcome_start">始める</string>
     <string name="welcome_choose">実行するシステムを選択してください。他のシステムは後で「設定」から追加できます。</string>
@@ -80,13 +80,13 @@
     <string name="phantom_adb_xiaomi">Xiaomi、Redmi、POCO 端末では、先に開発者向けオプションで <b>USB デバッグ（セキュリティ設定）</b> をオンにしてください。オフのままだと最後のコマンドが拒否されます。</string>
     <string name="phantom_adb_note">ADB で設定した制限状態はこのアプリから読み取れません。端末の再起動で元に戻る場合があるため、再起動後に iOS が停止する場合は再度コマンドを実行してください。</string>
     <string name="battery_item">バッテリーの最適化</string>
-    <string name="battery_off">iDroid では無効</string>
+    <string name="battery_off">Isla では無効</string>
     <string name="battery_on">有効：バックグラウンドでダウンロードや iOS が停止される場合があります</string>
     <string name="battery_allow">バックグラウンド実行を許可</string>
-    <string name="vendor_hint">一部端末（Xiaomi、Huawei、OPPO、vivo など）では、システムのアプリ設定から iDroid の自動起動とバックグラウンド実行も許可してください。</string>
+    <string name="vendor_hint">一部端末（Xiaomi、Huawei、OPPO、vivo など）では、システムのアプリ設定から Isla の自動起動とバックグラウンド実行も許可してください。</string>
 
     <string name="firmware_title">iOS ファームウェア</string>
-    <string name="firmware_body">%3$s 向け %5$s %1$s (%2$s) を Apple のサーバーから取得します。ダウンロードサイズは %4$s（iDroid が使用する部分のみ）です。</string>
+    <string name="firmware_body">%3$s 向け %5$s %1$s (%2$s) を Apple のサーバーから取得します。ダウンロードサイズは %4$s（Isla が使用する部分のみ）です。</string>
     <string name="firmware_installed">ファームウェアはインストール済みです。</string>
     <string name="firmware_metered">従量制接続（モバイルデータ通信など）です。ダウンロードサイズは %1$s です。</string>
     <string name="firmware_download">ダウンロード</string>
@@ -122,8 +122,8 @@
 
 
     <string name="first_boot_title">初回起動</string>
-    <string name="first_boot_body">iOS の初回起動ではアプリレジストリとホーム画面を構築します。これには <b>約 1 分</b> かかります。次回以降はより速く起動します。\n\n• iDroid を開いたまま画面をオンに保ってください。履歴画面からスワイプして閉じると 設定が中断される場合があります。\n• プロセッサに高い負荷がかかるため、充電しながらの起動をおすすめします。\n• Android の左端からの戻るジェスチャーが iOS の「戻る」に対応します。音量ボタンは iPhone の音量ボタンとして動作します。</string>
-    <string name="first_boot_body_mac">macOS の初回起動では LoginWindow まで起動し、デスクトップセッションを構築します。これには <b>約 1 分</b> かかります。次回以降はより速く起動します。\n\n• LoginWindow でアカウント <b>darwin</b>、初期パスワード <b>darwin</b> でサインインしてください。\n• 画面はデフォルトでネイティブタッチに対応しています。上部中央の小さなノッチタブを下に引く（またはタップする）と Mac コントロールバーが開き、ネイティブタッチと<b>トラックパッド</b>モードをいつでも切り替えられます（1 本指でポインタ移動、タップでクリック、0.5 秒長押し後にスライドでドラッグ、2 本指で右クリック・スクロール）。\n• Android キーボードと Mac 修飾キーは上部バーまたは右下のフローティング <b>⌨</b> ボタンから開けます（設定で非表示にできます）。\n• iDroid を開いたまま画面をオンに保ってください。高い負荷がかかるため充電しながらの使用をおすすめします。</string>
+    <string name="first_boot_body">iOS の初回起動ではアプリレジストリとホーム画面を構築します。これには <b>約 1 分</b> かかります。次回以降はより速く起動します。\n\n• Isla を開いたまま画面をオンに保ってください。履歴画面からスワイプして閉じると 設定が中断される場合があります。\n• プロセッサに高い負荷がかかるため、充電しながらの起動をおすすめします。\n• Android の左端からの戻るジェスチャーが iOS の「戻る」に対応します。音量ボタンは iPhone の音量ボタンとして動作します。</string>
+    <string name="first_boot_body_mac">macOS の初回起動では LoginWindow まで起動し、デスクトップセッションを構築します。これには <b>約 1 分</b> かかります。次回以降はより速く起動します。\n\n• LoginWindow でアカウント <b>darwin</b>、初期パスワード <b>darwin</b> でサインインしてください。\n• 画面はデフォルトでネイティブタッチに対応しています。上部中央の小さなノッチタブを下に引く（またはタップする）と Mac コントロールバーが開き、ネイティブタッチと<b>トラックパッド</b>モードをいつでも切り替えられます（1 本指でポインタ移動、タップでクリック、0.5 秒長押し後にスライドでドラッグ、2 本指で右クリック・スクロール）。\n• Android キーボードと Mac 修飾キーは上部バーまたは右下のフローティング <b>⌨</b> ボタンから開けます（設定で非表示にできます）。\n• Isla を開いたまま画面をオンに保ってください。高い負荷がかかるため充電しながらの使用をおすすめします。</string>
     <string name="first_boot_start">iOS を起動</string>
     <string name="first_boot_no_firmware">ファームウェアがまだインストールされていません。</string>
 
@@ -133,37 +133,37 @@
 
     <string name="notification_channel">ファームウェアのダウンロード</string>
     <string name="notification_title">iOS ファームウェアをダウンロード中</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to Isla or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">IPA をインストール</string>
     <string name="ipa_pick_detail">%1$s にインストールするローカルの .ipa または .tipa ファイルを選択</string>
     <string name="folder_title">Android の共有フォルダ</string>
-    <string name="folder_detail">読み取り専用で共有するフォルダを選択し、iOS の iDroid アシスタントで接続してください。ダウンロードしたコピーは iOS に残ります。</string>
+    <string name="folder_detail">読み取り専用で共有するフォルダを選択し、iOS の Isla アシスタントで接続してください。ダウンロードしたコピーは iOS に残ります。</string>
     <string name="folder_selected">%1$s を共有中です。共有を停止してもダウンロード済みのコピーは iOS に残ります。</string>
     <string name="folder_choose">フォルダを選択</string>
     <string name="folder_stop">共有を停止</string>
-    <string name="folder_ready">許可しました。iOS の iDroid アシスタントで接続してください。</string>
+    <string name="folder_ready">許可しました。iOS の Isla アシスタントで接続してください。</string>
     <string name="folder_failed">フォルダの読み取り権限を保持できません</string>
-    <string name="share_install">iDroid アシスタント</string>
+    <string name="share_install">Isla アシスタント</string>
     <string name="share_detail">共有された IPA・TIPA ファイルのインストールやクリップボード転送に使う iOS アプリを管理</string>
     <string name="share_detail_pad">共有された IPA・TIPA ファイルをインストールする iPad アプリを管理</string>
-    <string name="helper_install_pad">iPad で共有された IPA・TIPA ファイルを開くために iDroid アシスタントをインストールしますか？</string>
-    <string name="helper_remove_pad">iDroid アシスタントと iPad 用の共有拡張機能をアンインストールしますか？</string>
-    <string name="helper_unavailable">このビルドには iDroid アシスタントが含まれていません。</string>
-    <string name="helper_install_confirm">iOS に iDroid アシスタントをインストールしますか？従来の iDroid Clip を置き換えます。</string>
-    <string name="helper_remove_confirm">iDroid アシスタントをアンインストールしますか？クリップボード転送と iOS 共有拡張機能も削除されます。</string>
+    <string name="helper_install_pad">iPad で共有された IPA・TIPA ファイルを開くために Isla アシスタントをインストールしますか？</string>
+    <string name="helper_remove_pad">Isla アシスタントと iPad 用の共有拡張機能をアンインストールしますか？</string>
+    <string name="helper_unavailable">このビルドには Isla アシスタントが含まれていません。</string>
+    <string name="helper_install_confirm">iOS に Isla アシスタントをインストールしますか？従来の Isla Clip を置き換えます。</string>
+    <string name="helper_remove_confirm">Isla アシスタントをアンインストールしますか？クリップボード転送と iOS 共有拡張機能も削除されます。</string>
     <string name="helper_install">インストール</string>
     <string name="helper_update">アシスタントを更新</string>
     <string name="helper_remove">アンインストール</string>
     <string name="helper_offline">アシスタントをアンインストールする前に iOS を起動してください</string>
-    <string name="share_pending">iOS にインストールしています。iDroid アイコンが表示されるまでお待ちください。</string>
-    <string name="share_failed">iDroid アシスタントを読み込めません</string>
+    <string name="share_pending">iOS にインストールしています。Isla アイコンが表示されるまでお待ちください。</string>
+    <string name="share_failed">Isla アシスタントを読み込めません</string>
     <string name="ipa_no_picker">ファイル選択アプリが利用できません。</string>
     <string name="ipa_invalid_selection">選択したファイルを読み取れません。ローカルの IPA ファイルを選択してください。</string>
     <string name="ipa_target">iOS にインストール</string>
     <string name="ipa_not_ipa">IPA または TIPA ファイルを選択してください：%1$s</string>
     <string name="ipa_not_zip">%1$s は IPA ファイルではありません（ZIP アーカイブではありません）。</string>
     <string name="ipa_no_payload">%1$s にアプリが含まれていません（Payload フォルダがありません）。</string>
-    <string name="ipa_no_ios">先に iDroid で iOS のセットアップを完了してください。</string>
+    <string name="ipa_no_ios">先に Isla で iOS のセットアップを完了してください。</string>
     <string name="ipa_storage_full">IPA の展開中にストレージがいっぱいになりました。空き容量を確保してから再試行してください。</string>
     <string name="ipa_no_space">ストレージ容量が不足しています：%1$s 必要、空き %2$s。</string>
     <string name="ipa_phone_only">アプリのインストールは iPhone または iPad でのみ対応しています。先に「設定」で切り替えてください。</string>
@@ -190,7 +190,7 @@
     <string name="settings_language">言語</string>
     <string name="settings_language_app">アプリの言語</string>
     <string name="settings_language_system">システムの既定値</string>
-    <string name="settings_language_note">iDroid の画面はこの言語を使用します。</string>
+    <string name="settings_language_note">Isla の画面はこの言語を使用します。</string>
     <string name="settings_language_guest">ゲストシステムの言語</string>
     <string name="settings_language_guest_system">Android に従う</string>
     <string name="settings_language_guest_note">ゲストシステムは次回の起動時にこの言語を使用します。</string>
@@ -203,10 +203,10 @@
     <string name="settings_nav_bar_off">非表示。画面下端からのスワイプで再表示されることがあります</string>
     <string name="location_access">Android の位置情報の権限</string>
     <string name="location_allowed">許可済み。ゲスト側でもアプリごとに許可が必要です。</string>
-    <string name="location_denied">未許可。マップで現在地を使うには、ここをタップし「権限 → 位置情報」で iDroid の使用中のみ許可してください。</string>
+    <string name="location_denied">未許可。マップで現在地を使うには、ここをタップし「権限 → 位置情報」で Isla の使用中のみ許可してください。</string>
     <string name="settings_camera">iPhone のカメラ</string>
     <string name="settings_camera_detail">カメラが不要なときはオフにすると、メモリと GPU の使用量を抑えられます。次回の iOS 起動時に反映されます。</string>
-    <string name="camera_permission_off">Android の iDroid 設定でカメラを許可してください。</string>
+    <string name="camera_permission_off">Android の Isla 設定でカメラを許可してください。</string>
     <string name="camera_wide">超広角を優先</string>
     <string name="camera_wide_detail">次に iPhone の背面カメラを開くときに最も広い画角を使います。iOS のズーム表示は変わりません。</string>
     <string name="settings_pip">ピクチャーインピクチャー</string>
@@ -229,9 +229,9 @@
     <string name="settings_delete_system_failed">システムを完全には削除できませんでした。</string>
     <string name="settings_delete_system_installing">アプリをインストール中です。完了してからもう一度お試しください。</string>
     <string name="settings_shutdown_all">すべてのインスタンスをシャットダウン</string>
-    <string name="settings_shutdown_all_detail">実行中のすべての iDroid システムを停止し、アプリを終了してメモリを解放します</string>
+    <string name="settings_shutdown_all_detail">実行中のすべての Isla システムを停止し、アプリを終了してメモリを解放します</string>
     <string name="settings_shutdown_all_confirm">すべてのインスタンスをシャットダウンしますか？</string>
-    <string name="settings_shutdown_all_confirm_detail">実行中のすべての iDroid システムが停止し、アプリが閉じます。インストール済みのアプリとデータは残ります。</string>
+    <string name="settings_shutdown_all_confirm_detail">実行中のすべての Isla システムが停止し、アプリが閉じます。インストール済みのアプリとデータは残ります。</string>
     <string name="settings_shutdown_all_action">シャットダウン</string>
     <string name="settings_mac_touch">macOS のタッチ入力</string>
     <string name="settings_mac_touchscreen">ネイティブタッチスクリーン</string>
@@ -265,13 +265,13 @@
     <string name="logs_failed">ログを収集できませんでした：%1$s</string>
     <string name="settings_about">このアプリについて</string>
     <string name="settings_licenses">ライセンス</string>
-    <string name="about_body">iDroid は、iPhone のシステムである iOS を Android アプリ内で、このデバイスのプロセッサ上で直接実行します。</string>
+    <string name="about_body">Isla は、iPhone のシステムである iOS を Android アプリ内で、このデバイスのプロセッサ上で直接実行します。</string>
     <string name="about_site">ウェブサイト</string>
     <string name="about_source">ソースコード</string>
     <string name="about_releases">すべてのリリース</string>
-    <string name="about_firmware">iOS ファームウェアは Apple のソフトウェアであり、Apple のサーバーからダウンロードされ Apple のライセンスのもとで使用されます。iDroid 自体には一切含まれていません。iDroid は Apple および Google とは無関係です。</string>
-    <string name="about_trademark">iDroid の名称とロゴは本プロジェクトに帰属します。コードのライセンスはこれらに対する権利を付与しません（ソース内の TRADEMARKS.md を参照）。</string>
-    <string name="licenses_body">iDroid はフリーソフトウェアです。GNU 一般公衆利用許諾書（GPL）バージョン 3 または（任意で）それ以降のバージョンの条件のもとで再配布・改変できます。無保証で提供されます。</string>
+    <string name="about_firmware">iOS ファームウェアは Apple のソフトウェアであり、Apple のサーバーからダウンロードされ Apple のライセンスのもとで使用されます。Isla 自体には一切含まれていません。Isla は Apple および Google とは無関係です。</string>
+    <string name="about_trademark">Isla の名称とロゴは本プロジェクトに帰属します。コードのライセンスはこれらに対する権利を付与しません（ソース内の TRADEMARKS.md を参照）。</string>
+    <string name="licenses_body">Isla はフリーソフトウェアです。GNU 一般公衆利用許諾書（GPL）バージョン 3 または（任意で）それ以降のバージョンの条件のもとで再配布・改変できます。無保証で提供されます。</string>
     <string name="licenses_gpl">GNU 一般公衆利用許諾書</string>
     <string name="licenses_notices">各コンポーネントの権利表記</string>
     <string name="licenses_components">サードパーティ製コンポーネント</string>
@@ -279,7 +279,7 @@
     <string name="licenses_missing">このビルドには %1$s が含まれていません。</string>
 
     <!-- New versions (UpdateCheck). -->
-    <string name="update_title">iDroid %1$s が利用可能です（現在 %2$s）</string>
+    <string name="update_title">Isla %1$s が利用可能です（現在 %2$s）</string>
     <string name="update_title_beta">ベータ版 %1$s が利用可能です（現在 %2$s）</string>
     <string name="update_no_notes">このリリースにはリリースノートがありません。</string>
     <string name="update_download">ダウンロード</string>
@@ -326,7 +326,7 @@
     <string name="settings_tweaks_detail">次回起動時に導入済みの Tweak を SpringBoard とゲストアプリへ読み込む</string>
     <string name="settings_tweaks_confirm">Tweak インジェクションを有効にしますか？</string>
     <string name="settings_tweaks_enable">有効にする</string>
-    <string name="settings_tweaks_warning">初期設定では無効です。次回起動時に適用され、対応するインジェクターと Tweak が導入されている場合にのみ読み込みます。Tweak は SpringBoard とゲストアプリ内で動作し、ゲストのデータを読み書きしたり、クラッシュや起動不能を引き起こしたりする可能性があります。この iOS バージョンに対応した信頼できる Tweak だけを導入してください。\n\nSpringBoard が繰り返しクラッシュすると、iDroid は Tweak を読み込まずに起動を試み、セーフモードの通知を表示します。ただし、すべての障害を復旧できるわけではありません。復旧するにはこのスイッチを切ってゲストシステムを再起動し、Sileo で問題の Tweak を削除してください。スイッチを切ってもパッケージの削除や変更の取り消しは行われません。</string>
+    <string name="settings_tweaks_warning">初期設定では無効です。次回起動時に適用され、対応するインジェクターと Tweak が導入されている場合にのみ読み込みます。Tweak は SpringBoard とゲストアプリ内で動作し、ゲストのデータを読み書きしたり、クラッシュや起動不能を引き起こしたりする可能性があります。この iOS バージョンに対応した信頼できる Tweak だけを導入してください。\n\nSpringBoard が繰り返しクラッシュすると、Isla は Tweak を読み込まずに起動を試み、セーフモードの通知を表示します。ただし、すべての障害を復旧できるわけではありません。復旧するにはこのスイッチを切ってゲストシステムを再起動し、Sileo で問題の Tweak を削除してください。スイッチを切ってもパッケージの削除や変更の取り消しは行われません。</string>
     <string name="safemode_channel">セーフモード通知</string>
     <string name="safemode_title">セーフモードで起動しました</string>
     <string name="safemode_body_culprit">Tweak 有効時に SpringBoard が繰り返しクラッシュしたため、Tweak を一時的に無効化しました。\n\n原因とみられる Tweak: %1$s\n\nSileo を開いてこの Tweak を削除してください。</string>

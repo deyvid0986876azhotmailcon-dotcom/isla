@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="panel_brightness">iDroid の明るさ</string>
+    <string name="panel_brightness">Isla の明るさ</string>
     <string name="panel_brightness_follow">システムの明るさに合わせる</string>
     <string name="panel_guest">ゲストの明るさを使用</string>
     <string name="panel_guest_detail">実行中は上の設定の代わりにコントロールセンターでこのウィンドウの明るさだけを調整します。</string>

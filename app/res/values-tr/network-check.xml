@@ -13,7 +13,7 @@
     <string name="net_consent">Konuk ağ henüz test edilmedi. %1$s içinde bir denetim çalıştırılsın mı? Arayüz denetlenir, example.com çözümlenir ve https://example.com/ adresine çerez, kimlik bilgisi veya dosya olmadan bir HTTPS HEAD isteği gönderilir. Site genel IP adresinizi görebilir.</string>
     <string name="net_run">Denetimi çalıştır</string>
     <string name="net_not_running">Konuk test edilmedi. Seçili sistemi başlatıp yeniden deneyin.</string>
-    <string name="net_unavailable">Konuk sonucu yok. Konuğun iDroid yardımcısının güncel sürümünü çalıştırdığını kontrol edin.</string>
+    <string name="net_unavailable">Konuk sonucu yok. Konuğun Isla yardımcısının güncel sürümünü çalıştırdığını kontrol edin.</string>
     <string name="net_in_progress">%s denetleniyor…</string>
     <string name="net_busy">%s içinde önceki bir denetim hâlâ çalışıyor. Daha sonra yeniden deneyin.</string>
     <string name="net_previous">Önceki denetim\n\n%s</string>

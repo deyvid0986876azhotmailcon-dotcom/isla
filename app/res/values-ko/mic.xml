@@ -2,7 +2,7 @@
 <resources>
     <string name="mic_input">마이크</string>
     <string name="mic_disabled">꺼짐 · 다음에 iOS를 시작하면 마이크가 표시되지 않습니다.</string>
-    <string name="mic_enabled">켜짐 · 다음에 iOS를 시작하면 iDroid 창에 포커스가 있을 때만 사용할 수 있습니다.</string>
-    <string name="mic_denied">Android 설정에서 iDroid의 마이크 사용을 허용한 다음 여기로 돌아와 마이크를 켜세요.</string>
+    <string name="mic_enabled">켜짐 · 다음에 iOS를 시작하면 Isla 창에 포커스가 있을 때만 사용할 수 있습니다.</string>
+    <string name="mic_denied">Android 설정에서 Isla의 마이크 사용을 허용한 다음 여기로 돌아와 마이크를 켜세요.</string>
     <string name="mic_revoked">켜져 있지만 마이크 권한이 없습니다. 탭하여 끄세요.</string>
 </resources>

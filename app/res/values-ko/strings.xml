@@ -13,8 +13,8 @@
     <string name="back">이전</string>
     <string name="retry">다시 확인</string>
 
-    <string name="welcome_title">iDroid에 오신 것을 환영합니다</string>
-    <string name="welcome_body">iDroid는 이 앱 안에서 iPhone의 운영체제인 iOS를 실행합니다.</string>
+    <string name="welcome_title">Isla에 오신 것을 환영합니다</string>
+    <string name="welcome_body">Isla는 이 앱 안에서 iPhone의 운영체제인 iOS를 실행합니다.</string>
     <string name="welcome_start">시작</string>
 
     <string name="device_title">이 기기</string>
@@ -63,13 +63,13 @@
     <string name="phantom_adb_xiaomi">Xiaomi, Redmi, POCO 휴대전화에서는 먼저 개발자 옵션의 <b>USB 디버깅(보안 설정)</b>을 켜세요. 그렇지 않으면 마지막 명령이 거부됩니다.</string>
     <string name="phantom_adb_note">앱은 ADB가 설정한 제한을 읽을 수 없습니다. 기기를 재시작하면 풀린 상태가 취소될 수 있으니, 재시작 후 iOS가 멈추면 명령어를 다시 실행하세요.</string>
     <string name="battery_item">배터리 최적화</string>
-    <string name="battery_off">iDroid에는 적용 안 함</string>
+    <string name="battery_off">Isla에는 적용 안 함</string>
     <string name="battery_on">켜짐: Android가 백그라운드에서 내려받기나 iOS를 중지할 수 있습니다</string>
     <string name="battery_allow">백그라운드 실행 허용</string>
-    <string name="vendor_hint">일부 휴대전화(Xiaomi, Huawei, OPPO, vivo 등)에서는 시스템의 앱 설정에서 iDroid의 자동 시작과 백그라운드 실행도 허용하세요.</string>
+    <string name="vendor_hint">일부 휴대전화(Xiaomi, Huawei, OPPO, vivo 등)에서는 시스템의 앱 설정에서 Isla의 자동 시작과 백그라운드 실행도 허용하세요.</string>
 
     <string name="firmware_title">iOS 펌웨어</string>
-    <string name="firmware_body">%3$s용 %5$s %1$s(%2$s)를 Apple 서버에서 내려받습니다. iDroid에 필요한 부분만 내려받으며 용량은 %4$s입니다.</string>
+    <string name="firmware_body">%3$s용 %5$s %1$s(%2$s)를 Apple 서버에서 내려받습니다. Isla에 필요한 부분만 내려받으며 용량은 %4$s입니다.</string>
     <string name="firmware_installed">펌웨어가 설치되어 있습니다.</string>
     <string name="firmware_metered">종량제 연결(모바일 데이터?)입니다. 내려받는 양은 %1$s입니다.</string>
     <string name="firmware_download">내려받기</string>
@@ -99,7 +99,7 @@
     <string name="firmware_delete">내려받은 파일 삭제</string>
 
     <string name="first_boot_title">첫 시작</string>
-    <string name="first_boot_body">iOS를 처음 시작하면 앱 레지스트리와 홈 화면을 만듭니다. <b>약 1분</b> 걸립니다. 이후 시작은 더 빠릅니다.\n\n• iDroid를 열어 두고 화면을 켜 두세요. 최근 앱 목록에서 밀어서 없애지 마세요. 설정이 중단될 수 있습니다.\n• 프로세서를 많이 사용하므로 충전기에 연결하는 것이 좋습니다.\n• Android에서 왼쪽 가장자리를 쓸어 뒤로 가는 제스처는 iOS에서도 뒤로 가기로 동작합니다. 볼륨 키는 iPhone의 볼륨 키로 동작합니다.</string>
+    <string name="first_boot_body">iOS를 처음 시작하면 앱 레지스트리와 홈 화면을 만듭니다. <b>약 1분</b> 걸립니다. 이후 시작은 더 빠릅니다.\n\n• Isla를 열어 두고 화면을 켜 두세요. 최근 앱 목록에서 밀어서 없애지 마세요. 설정이 중단될 수 있습니다.\n• 프로세서를 많이 사용하므로 충전기에 연결하는 것이 좋습니다.\n• Android에서 왼쪽 가장자리를 쓸어 뒤로 가는 제스처는 iOS에서도 뒤로 가기로 동작합니다. 볼륨 키는 iPhone의 볼륨 키로 동작합니다.</string>
     <string name="first_boot_start">iOS 시작</string>
     <string name="first_boot_no_firmware">펌웨어가 아직 설치되지 않았습니다.</string>
 
@@ -109,12 +109,12 @@
 
     <string name="notification_channel">펌웨어 내려받기</string>
     <string name="notification_title">iOS 펌웨어를 내려받는 중</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to Isla or opened with it (InstallActivity, Installer). -->
     <string name="ipa_target">iOS에 설치</string>
     <string name="ipa_not_ipa">IPA 또는 TIPA 파일을 선택하세요: %1$s</string>
     <string name="ipa_not_zip">%1$s은(는) IPA 파일이 아닙니다(ZIP 압축 파일이 아님).</string>
     <string name="ipa_no_payload">%1$s에 앱이 없습니다(Payload 폴더 없음).</string>
-    <string name="ipa_no_ios">먼저 iDroid에서 iOS를 설정하세요.</string>
+    <string name="ipa_no_ios">먼저 Isla에서 iOS를 설정하세요.</string>
     <string name="ipa_no_space">저장공간이 부족합니다: %1$s 필요, 여유 %2$s.</string>
     <string name="ipa_read_failed">%1$s을(를) 읽을 수 없습니다.</string>
 
@@ -134,19 +134,19 @@
     <string name="logs_failed">로그를 모을 수 없습니다: %1$s</string>
     <string name="settings_about">정보</string>
     <string name="settings_licenses">라이선스</string>
-    <string name="about_body">iDroid는 Android 앱 안에서, 이 기기의 프로세서로 직접, iPhone의 시스템인 iOS를 실행합니다.</string>
+    <string name="about_body">Isla는 Android 앱 안에서, 이 기기의 프로세서로 직접, iPhone의 시스템인 iOS를 실행합니다.</string>
     <string name="about_site">웹사이트</string>
     <string name="about_source">소스 코드</string>
     <string name="about_releases">모든 릴리스</string>
-    <string name="about_firmware">iOS 펌웨어는 Apple의 소프트웨어이며, Apple 서버에서 내려받아 Apple의 라이선스에 따라 사용합니다. iDroid에는 펌웨어가 들어 있지 않습니다. iDroid는 Apple이나 Google과 관련이 없습니다.</string>
-    <string name="about_trademark">iDroid라는 이름과 이미지는 프로젝트의 것입니다. 코드의 라이선스는 이에 대한 권리를 주지 않습니다(소스의 TRADEMARKS.md 참고).</string>
-    <string name="licenses_body">iDroid는 자유 소프트웨어입니다. GNU 일반 공중 사용 허가서(GPL) 3판 또는 (선택에 따라) 그 이후 버전에 따라 배포하고 수정할 수 있습니다. 보증은 없습니다.</string>
+    <string name="about_firmware">iOS 펌웨어는 Apple의 소프트웨어이며, Apple 서버에서 내려받아 Apple의 라이선스에 따라 사용합니다. Isla에는 펌웨어가 들어 있지 않습니다. Isla는 Apple이나 Google과 관련이 없습니다.</string>
+    <string name="about_trademark">Isla라는 이름과 이미지는 프로젝트의 것입니다. 코드의 라이선스는 이에 대한 권리를 주지 않습니다(소스의 TRADEMARKS.md 참고).</string>
+    <string name="licenses_body">Isla는 자유 소프트웨어입니다. GNU 일반 공중 사용 허가서(GPL) 3판 또는 (선택에 따라) 그 이후 버전에 따라 배포하고 수정할 수 있습니다. 보증은 없습니다.</string>
     <string name="licenses_gpl">GNU 일반 공중 사용 허가서</string>
     <string name="licenses_notices">구성 요소 고지 사항</string>
     <string name="licenses_components">외부 구성 요소</string>
     <string name="licenses_robot">Android 로봇 (Google)</string>
     <string name="licenses_missing">이 빌드에는 %1$s이(가) 없습니다.</string>
-    <string name="update_title">iDroid %1$s을(를) 사용할 수 있습니다 (현재 %2$s)</string>
+    <string name="update_title">Isla %1$s을(를) 사용할 수 있습니다 (현재 %2$s)</string>
     <string name="update_no_notes">이 릴리스에는 설명이 없습니다.</string>
     <string name="update_download">내려받기</string>
     <string name="update_later">나중에</string>
@@ -188,7 +188,7 @@
     <string name="install_corrupt_local">로컬 IPSW가 무결성 검사에 실패했습니다. 새 IPSW를 선택하거나 펌웨어를 내려받으세요.</string>
 
     <!-- The notice about a slow device, and macOS's first start. -->
-    <string name="first_boot_body_mac">macOS를 처음 시작하면 LoginWindow로 부팅하고 데스크톱 세션을 만듭니다. <b>약 1분</b> 걸립니다. 이후 시작은 더 빠릅니다.\n\n• LoginWindow에서 계정 <b>darwin</b>, 초기 암호 <b>darwin</b>으로 로그인하세요.\n• 오른쪽 아래의 떠 있는 <b>⌨</b> 버튼을 탭하면 Android 키보드와 Mac 보조 키 막대가 열립니다.\n• 화면은 상대 좌표 트랙패드처럼 동작합니다. 한 손가락으로 포인터를 움직이고, 탭하여 클릭하고, 0.5초 동안 가만히 누른 뒤 밀어서 제목 막대로 창을 옮기며, 두 손가락으로 오른쪽 클릭이나 스크롤을 합니다.\n• iDroid를 열어 두고 화면을 켜 두세요. 프로세서를 많이 사용하므로 충전기에 연결하는 것이 좋습니다.</string>
+    <string name="first_boot_body_mac">macOS를 처음 시작하면 LoginWindow로 부팅하고 데스크톱 세션을 만듭니다. <b>약 1분</b> 걸립니다. 이후 시작은 더 빠릅니다.\n\n• LoginWindow에서 계정 <b>darwin</b>, 초기 암호 <b>darwin</b>으로 로그인하세요.\n• 오른쪽 아래의 떠 있는 <b>⌨</b> 버튼을 탭하면 Android 키보드와 Mac 보조 키 막대가 열립니다.\n• 화면은 상대 좌표 트랙패드처럼 동작합니다. 한 손가락으로 포인터를 움직이고, 탭하여 클릭하고, 0.5초 동안 가만히 누른 뒤 밀어서 제목 막대로 창을 옮기며, 두 손가락으로 오른쪽 클릭이나 스크롤을 합니다.\n• Isla를 열어 두고 화면을 켜 두세요. 프로세서를 많이 사용하므로 충전기에 연결하는 것이 좋습니다.</string>
 
     <!-- IPA files and iDroid Assistant. -->
     <string name="ipa_pick">IPA 설치</string>
@@ -199,13 +199,13 @@
     <string name="helper_install_pad">iPad에서 공유한 IPA 및 TIPA 파일을 열 수 있도록 iDroid Assistant를 설치할까요?</string>
     <string name="helper_remove_pad">iDroid Assistant와 그 iPad 공유 확장을 제거할까요?</string>
     <string name="helper_unavailable">이 빌드에는 iDroid Assistant가 없습니다.</string>
-    <string name="helper_install_confirm">iOS에 iDroid Assistant를 설치할까요? iDroid Clip을 대체합니다.</string>
+    <string name="helper_install_confirm">iOS에 iDroid Assistant를 설치할까요? Isla Clip을 대체합니다.</string>
     <string name="helper_remove_confirm">iDroid Assistant를 제거할까요? 클립보드 전송과 iOS 공유 확장이 사라집니다.</string>
     <string name="helper_install">설치</string>
     <string name="helper_update">Assistant 업데이트</string>
     <string name="helper_remove">제거</string>
     <string name="helper_offline">Assistant를 제거하려면 먼저 iOS를 시작하세요</string>
-    <string name="share_pending">iOS에 설치하는 중입니다. iDroid 아이콘이 나타날 때까지 기다리세요.</string>
+    <string name="share_pending">iOS에 설치하는 중입니다. Isla 아이콘이 나타날 때까지 기다리세요.</string>
     <string name="share_failed">iDroid Assistant를 불러올 수 없습니다</string>
     <string name="ipa_no_picker">사용할 수 있는 파일 선택기가 없습니다.</string>
     <string name="ipa_invalid_selection">선택한 항목을 읽을 수 없습니다. 로컬 IPA 파일을 선택하세요.</string>
@@ -230,10 +230,10 @@
     <string name="settings_nav_bar_off">숨김. 아래 가장자리에서 쓸면 다시 나타낼 수 있습니다</string>
     <string name="location_access">Android 위치 권한</string>
     <string name="location_allowed">허용됨. 게스트에서도 각 앱에 권한을 허용해야 합니다.</string>
-    <string name="location_denied">허용 안 됨. 지도에서 내 위치를 사용하려면 여기를 탭한 후 권한 → 위치에서 iDroid 사용 중에만 허용하세요.</string>
+    <string name="location_denied">허용 안 됨. 지도에서 내 위치를 사용하려면 여기를 탭한 후 권한 → 위치에서 Isla 사용 중에만 허용하세요.</string>
     <string name="settings_camera">iPhone 카메라</string>
     <string name="settings_camera_detail">카메라가 필요 없으면 꺼서 메모리와 GPU 사용량을 줄이세요. iOS를 다음에 시작할 때 적용됩니다.</string>
-    <string name="camera_permission_off">Android의 iDroid 앱 설정에서 카메라 권한을 허용하세요.</string>
+    <string name="camera_permission_off">Android의 Isla 앱 설정에서 카메라 권한을 허용하세요.</string>
     <string name="camera_wide">초광각 우선 사용</string>
     <string name="camera_wide_detail">다음에 iPhone 후면 카메라를 열 때 가장 넓은 화각을 사용합니다. iOS 확대 표시에는 변화가 없습니다.</string>
     <string name="settings_pip">PIP(화면 속 화면)</string>
@@ -320,8 +320,8 @@
     <string name="settings_shutdown_all">모든 인스턴스 끄기</string>
     <string name="settings_shutdown_all_action">끄기</string>
     <string name="settings_shutdown_all_confirm">모든 인스턴스를 끌까요?</string>
-    <string name="settings_shutdown_all_confirm_detail">실행 중인 모든 iDroid 시스템이 멈추고 앱이 닫힙니다. 설치된 앱과 데이터는 유지됩니다.</string>
-    <string name="settings_shutdown_all_detail">실행 중인 모든 iDroid 시스템을 멈추고 앱을 닫아 메모리를 확보합니다</string>
+    <string name="settings_shutdown_all_confirm_detail">실행 중인 모든 Isla 시스템이 멈추고 앱이 닫힙니다. 설치된 앱과 데이터는 유지됩니다.</string>
+    <string name="settings_shutdown_all_detail">실행 중인 모든 Isla 시스템을 멈추고 앱을 닫아 메모리를 확보합니다</string>
     <string name="settings_sileo_confirm">Sileo를 활성화할까요?</string>
     <string name="settings_sileo_enable">활성화</string>
     <string name="settings_sileo_warning">학습용으로만 사용하세요. Sileo는 기본적으로 꺼져 있습니다. 활성화 후 처음 부팅할 때 Sileo와 Procursus를 설치합니다. 다시 활성화하면 기존 환경을 사용하며 삭제한 패키지는 복원하지 않습니다. 패키지는 스크립트를 실행하고 게스트 파일을 변경할 수 있으므로 신뢰할 수 있는 패키지만 설치하세요.\n\n트윅 주입에는 별도 설정을 켜고 주입기를 설치해야 합니다. Sileo를 꺼도 설치된 패키지와 아이콘은 유지됩니다.</string>
@@ -329,7 +329,7 @@
     <string name="settings_tweaks_detail">다음 부팅 시 설치된 트윅을 SpringBoard와 게스트 앱에 로드</string>
     <string name="settings_tweaks_confirm">트윅 주입을 활성화할까요?</string>
     <string name="settings_tweaks_enable">주입 활성화</string>
-    <string name="settings_tweaks_warning">기본적으로 꺼져 있습니다. 이 설정은 다음 부팅부터 적용되며 호환되는 주입기와 트윅이 설치된 경우에만 트윅을 로드합니다. 트윅은 SpringBoard와 게스트 앱 안에서 실행되어 게스트 데이터를 읽거나 변경할 수 있으며, 충돌이나 부팅 실패를 일으킬 수 있습니다. 이 iOS 버전과 호환되는 신뢰할 수 있는 트윅만 설치하세요.\n\nSpringBoard가 반복해서 충돌하면 iDroid는 트윅 없이 시작을 시도하고 안전 모드 알림을 표시합니다. 하지만 모든 오류에서 복구되는 것은 아닙니다. 복구하려면 이 스위치를 끄고 게스트 시스템을 재시작한 뒤 Sileo에서 문제가 된 트윅을 제거하세요. 스위치를 꺼도 패키지가 삭제되거나 변경 사항이 되돌려지지 않습니다.</string>
+    <string name="settings_tweaks_warning">기본적으로 꺼져 있습니다. 이 설정은 다음 부팅부터 적용되며 호환되는 주입기와 트윅이 설치된 경우에만 트윅을 로드합니다. 트윅은 SpringBoard와 게스트 앱 안에서 실행되어 게스트 데이터를 읽거나 변경할 수 있으며, 충돌이나 부팅 실패를 일으킬 수 있습니다. 이 iOS 버전과 호환되는 신뢰할 수 있는 트윅만 설치하세요.\n\nSpringBoard가 반복해서 충돌하면 Isla는 트윅 없이 시작을 시도하고 안전 모드 알림을 표시합니다. 하지만 모든 오류에서 복구되는 것은 아닙니다. 복구하려면 이 스위치를 끄고 게스트 시스템을 재시작한 뒤 Sileo에서 문제가 된 트윅을 제거하세요. 스위치를 꺼도 패키지가 삭제되거나 변경 사항이 되돌려지지 않습니다.</string>
     <string name="safemode_channel">안전 모드 알림</string>
     <string name="safemode_title">안전 모드로 부팅됨</string>
     <string name="safemode_body_culprit">트윅을 켠 상태에서 SpringBoard가 반복적으로 충돌하여 트윅을 일시적으로 비활성화했습니다.\n\n의심되는 트윅: %1$s\n\nSileo를 열어 해당 트윅을 제거하세요.</string>

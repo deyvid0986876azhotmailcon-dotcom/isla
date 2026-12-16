@@ -13,8 +13,8 @@
     <string name="back">Geri</string>
     <string name="retry">Yeniden denetle</string>
 
-    <string name="welcome_title">iDroid\'e hoş geldiniz</string>
-    <string name="welcome_body">iDroid, iPhone\'un işletim sistemi olan iOS\'u bu uygulamanın içinde çalıştırır.</string>
+    <string name="welcome_title">Isla\'e hoş geldiniz</string>
+    <string name="welcome_body">Isla, iPhone\'un işletim sistemi olan iOS\'u bu uygulamanın içinde çalıştırır.</string>
     <string name="welcome_note">Aygıt yazılımı Apple\'ın sunucularından indirilir ve bir kez hazırlanır; bu sırada uygulamadan ayrılabilirsiniz. Bu yazılım Apple\'a aittir: indirerek Apple\'ın lisansı kapsamında kullanmayı kabul edersiniz.</string>
     <string name="welcome_start">Başla</string>
     <string name="welcome_choose">Çalıştırılacak sistemi seçin. Diğerleri daha sonra Ayarlar\'dan eklenebilir.</string>
@@ -80,13 +80,13 @@
     <string name="phantom_adb_xiaomi">Xiaomi, Redmi ve POCO telefonlarda önce Geliştirici seçeneklerinde <b>USB hata ayıklama (Güvenlik ayarları)</b> seçeneğini açın: açık değilse son komut reddedilir.</string>
     <string name="phantom_adb_note">Uygulama, ADB\'nin belirlediği sınırı okuyamaz. Aygıt yeniden başlatması bunu geri alabilir; iOS yeniden başlatmadan sonra durursa komutları yeniden çalıştırın.</string>
     <string name="battery_item">Pil optimizasyonu</string>
-    <string name="battery_off">iDroid için kapalı</string>
+    <string name="battery_off">Isla için kapalı</string>
     <string name="battery_on">Açık: Android arka planda indirmeyi veya iOS\'u durdurabilir</string>
     <string name="battery_allow">Arka planda çalışmasına izin ver</string>
-    <string name="vendor_hint">Bazı telefonlarda (Xiaomi, Huawei, OPPO, vivo…) sistemin uygulama ayarlarında iDroid\'in otomatik başlatılmasına ve arka planda çalışmasına da izin verin.</string>
+    <string name="vendor_hint">Bazı telefonlarda (Xiaomi, Huawei, OPPO, vivo…) sistemin uygulama ayarlarında Isla\'in otomatik başlatılmasına ve arka planda çalışmasına da izin verin.</string>
 
     <string name="firmware_title">iOS aygıt yazılımı</string>
-    <string name="firmware_body">%3$s için %5$s %1$s (%2$s), Apple\'ın sunucularından: indirmek için %4$s, yalnızca iDroid\'in kullandığı bölümler.</string>
+    <string name="firmware_body">%3$s için %5$s %1$s (%2$s), Apple\'ın sunucularından: indirmek için %4$s, yalnızca Isla\'in kullandığı bölümler.</string>
     <string name="firmware_installed">Aygıt yazılımı yüklü.</string>
     <string name="firmware_metered">Bu ölçümlü bir bağlantı (mobil veri olabilir). İndirme %1$s.</string>
     <string name="firmware_download">İndir</string>
@@ -128,8 +128,8 @@
     <string name="staging_failed">Bazı geçici dosyalar kaldı. Yeniden temizlemeyi deneyin.</string>
 
     <string name="first_boot_title">İlk başlatma</string>
-    <string name="first_boot_body">iOS\'un ilk başlatması uygulama kayıt defterini ve Ana Ekran\'ı oluşturur. Bu <b>yaklaşık bir dakika</b> sürer. Sonraki başlatmalar daha hızlıdır.\n\n• iDroid\'i açık ve ekranı açık tutun. Son uygulamalardan kaydırarak kapatmayın: bu iOS\'u durdurur.\n• Şarja takmanız daha iyidir: işlemciyi yoğun kullanır.\n• Sol kenardan Android\'in geri hareketi iOS\'un geri hareketidir. Ses tuşları iPhone\'un ses tuşlarıdır.</string>
-    <string name="first_boot_body_mac">macOS\'un ilk başlatması LoginWindow\'a önyüklenir ve masaüstü oturumunu oluşturur. Bu <b>yaklaşık bir dakika</b> sürer. Sonraki başlatmalar daha hızlıdır.\n\n• LoginWindow\'da <b>darwin</b> hesabı ve başlangıç parolası <b>darwin</b> ile oturum açın.\n• Dokunma varsayılan olarak doğrudan ekranda çalışır. Üst ortadaki küçük çentik sekmesini aşağı çekin (veya dokunun), Mac çubuğu açılır ve yerel dokunma ile <b>İzleme dörtgeni</b> modu arasında anında geçiş yapabilirsiniz (bir parmak işaretçiyi hareket ettirir, tıklamak için dokunun, sürüklemek için yarım saniye basılı tutup kaydırın, sağ tıklamak veya kaydırmak için iki parmak kullanın).\n• Android klavyesini ve Mac değiştirici tuşlarını üst çubuktan veya sağ alt köşedeki yüzen <b>⌨</b> düğmesinden açın (Ayarlar\'da gizlenebilir).\n• iDroid\'i açık ve ekranı açık tutun. Şarja takmanız daha iyidir: işlemciyi yoğun kullanır.</string>
+    <string name="first_boot_body">iOS\'un ilk başlatması uygulama kayıt defterini ve Ana Ekran\'ı oluşturur. Bu <b>yaklaşık bir dakika</b> sürer. Sonraki başlatmalar daha hızlıdır.\n\n• Isla\'i açık ve ekranı açık tutun. Son uygulamalardan kaydırarak kapatmayın: bu iOS\'u durdurur.\n• Şarja takmanız daha iyidir: işlemciyi yoğun kullanır.\n• Sol kenardan Android\'in geri hareketi iOS\'un geri hareketidir. Ses tuşları iPhone\'un ses tuşlarıdır.</string>
+    <string name="first_boot_body_mac">macOS\'un ilk başlatması LoginWindow\'a önyüklenir ve masaüstü oturumunu oluşturur. Bu <b>yaklaşık bir dakika</b> sürer. Sonraki başlatmalar daha hızlıdır.\n\n• LoginWindow\'da <b>darwin</b> hesabı ve başlangıç parolası <b>darwin</b> ile oturum açın.\n• Dokunma varsayılan olarak doğrudan ekranda çalışır. Üst ortadaki küçük çentik sekmesini aşağı çekin (veya dokunun), Mac çubuğu açılır ve yerel dokunma ile <b>İzleme dörtgeni</b> modu arasında anında geçiş yapabilirsiniz (bir parmak işaretçiyi hareket ettirir, tıklamak için dokunun, sürüklemek için yarım saniye basılı tutup kaydırın, sağ tıklamak veya kaydırmak için iki parmak kullanın).\n• Android klavyesini ve Mac değiştirici tuşlarını üst çubuktan veya sağ alt köşedeki yüzen <b>⌨</b> düğmesinden açın (Ayarlar\'da gizlenebilir).\n• Isla\'i açık ve ekranı açık tutun. Şarja takmanız daha iyidir: işlemciyi yoğun kullanır.</string>
     <string name="first_boot_start">iOS\'u başlat</string>
     <string name="first_boot_no_firmware">Aygıt yazılımı henüz yüklenmedi.</string>
 
@@ -139,37 +139,37 @@
 
     <string name="notification_channel">Aygıt yazılımı indirme</string>
     <string name="notification_title">iOS aygıt yazılımı indiriliyor</string>
-    <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
+    <!-- Installing an IPA file shared to Isla or opened with it (InstallActivity, Installer). -->
     <string name="ipa_pick">IPA yükle</string>
     <string name="ipa_pick_detail">%1$s içine yüklemek için yerel bir .ipa veya .tipa dosyası seçin</string>
-    <string name="share_install">iDroid Yardımcısı</string>
+    <string name="share_install">Isla Yardımcısı</string>
     <string name="folder_title">Paylaşılan Android klasörü</string>
-    <string name="folder_detail">iOS uygulamalarının salt okunur erişimi için bir klasör seçin, ardından iOS\'ta iDroid Yardımcısı\'nda bağlayın. İndirilen kopyalar iOS\'ta kalır.</string>
+    <string name="folder_detail">iOS uygulamalarının salt okunur erişimi için bir klasör seçin, ardından iOS\'ta Isla Yardımcısı\'nda bağlayın. İndirilen kopyalar iOS\'ta kalır.</string>
     <string name="folder_selected">Paylaşılıyor: %1$s. Paylaşım durduğunda indirilen kopyalar iOS\'ta kalır.</string>
     <string name="folder_choose">Klasör seç</string>
     <string name="folder_stop">Paylaşımı durdur</string>
-    <string name="folder_ready">Klasör onaylandı. iOS\'ta iDroid Yardımcısı\'nda bağlayın.</string>
+    <string name="folder_ready">Klasör onaylandı. iOS\'ta Isla Yardımcısı\'nda bağlayın.</string>
     <string name="folder_failed">Bu klasöre okuma erişimi korunamıyor</string>
     <string name="share_detail">Paylaşılan IPA ve TIPA dosyaları ile pano aktarımları için iOS uygulamasını yönetin</string>
     <string name="share_detail_pad">Paylaşılan IPA ve TIPA dosyalarını yüklemek için iPad uygulamasını yönetin</string>
-    <string name="helper_install_pad">Paylaşılan IPA ve TIPA dosyalarını iPad\'de açmak için iDroid Yardımcısı yüklensin mi?</string>
-    <string name="helper_remove_pad">iDroid Yardımcısı ve iPad paylaşım uzantısı kaldırılsın mı?</string>
-    <string name="helper_unavailable">Bu derleme iDroid Yardımcısı\'nı içermiyor.</string>
-    <string name="helper_install_confirm">iDroid Yardımcısı iOS\'a yüklensin mi? iDroid Clip\'in yerini alır.</string>
-    <string name="helper_remove_confirm">iDroid Yardımcısı kaldırılsın mı? Bu, pano aktarımlarını ve iOS paylaşım uzantısını kaldırır.</string>
+    <string name="helper_install_pad">Paylaşılan IPA ve TIPA dosyalarını iPad\'de açmak için Isla Yardımcısı yüklensin mi?</string>
+    <string name="helper_remove_pad">Isla Yardımcısı ve iPad paylaşım uzantısı kaldırılsın mı?</string>
+    <string name="helper_unavailable">Bu derleme Isla Yardımcısı\'nı içermiyor.</string>
+    <string name="helper_install_confirm">Isla Yardımcısı iOS\'a yüklensin mi? Isla Clip\'in yerini alır.</string>
+    <string name="helper_remove_confirm">Isla Yardımcısı kaldırılsın mı? Bu, pano aktarımlarını ve iOS paylaşım uzantısını kaldırır.</string>
     <string name="helper_install">Yükle</string>
     <string name="helper_update">Yardımcıyı güncelle</string>
     <string name="helper_remove">Kaldır</string>
     <string name="helper_offline">Yardımcıyı kaldırmadan önce iOS\'u başlatın</string>
-    <string name="share_pending">iOS\'a yükleniyor. iDroid simgesini bekleyin.</string>
-    <string name="share_failed">iDroid Yardımcısı yüklenemedi</string>
+    <string name="share_pending">iOS\'a yükleniyor. Isla simgesini bekleyin.</string>
+    <string name="share_failed">Isla Yardımcısı yüklenemedi</string>
     <string name="ipa_no_picker">Dosya seçici yok.</string>
     <string name="ipa_invalid_selection">Seçim okunamadı. Yerel bir IPA dosyası seçin.</string>
     <string name="ipa_target">iOS\'a yükle</string>
     <string name="ipa_not_ipa">Bir IPA veya TIPA dosyası seçin: %1$s</string>
     <string name="ipa_not_zip">%1$s bir IPA dosyası değil (ZIP arşivi değil).</string>
     <string name="ipa_no_payload">%1$s içinde uygulama yok (Payload klasörü yok).</string>
-    <string name="ipa_no_ios">Önce iDroid\'de iOS\'u kurun.</string>
+    <string name="ipa_no_ios">Önce Isla\'de iOS\'u kurun.</string>
     <string name="ipa_storage_full">IPA arşivden açılırken depolama doldu. Yer açıp yeniden deneyin.</string>
     <string name="ipa_no_space">Yeterli depolama yok: %1$s gerekiyor, %2$s boş.</string>
     <string name="ipa_phone_only">Uygulamalar iPhone veya iPad\'e yüklenir: önce Ayarlar\'dan birine geçin.</string>
@@ -197,7 +197,7 @@
     <string name="settings_language">Dil</string>
     <string name="settings_language_app">Uygulama dili</string>
     <string name="settings_language_system">Sistem varsayılanı</string>
-    <string name="settings_language_note">iDroid arayüzü bu dili kullanır.</string>
+    <string name="settings_language_note">Isla arayüzü bu dili kullanır.</string>
     <string name="settings_language_guest">Konuk sistem dili</string>
     <string name="settings_language_guest_system">Android\'i izle</string>
     <string name="settings_language_guest_note">Konuk sistem bu dili bir sonraki başlatmada kullanır.</string>
@@ -214,10 +214,10 @@
     <string name="settings_nav_bar_off">Gizli; alt kenardan bir kaydırma onu geri getirebilir</string>
     <string name="location_access">Android konum izni</string>
     <string name="location_allowed">İzin verildi. Konuk sistemde de her uygulamaya ayrı ayrı izin vermeniz gerekir.</string>
-    <string name="location_denied">Kapalı. Konumunuzu Harita\'da kullanmak için İzinler → Konum bölümünü açıp iDroid\'i kullanırken konumunuza erişilmesine izin verin.</string>
+    <string name="location_denied">Kapalı. Konumunuzu Harita\'da kullanmak için İzinler → Konum bölümünü açıp Isla\'i kullanırken konumunuza erişilmesine izin verin.</string>
     <string name="settings_camera">iPhone kamerası</string>
     <string name="settings_camera_detail">Kameraya ihtiyacınız olmadığında belleği ve GPU kullanımını azaltmak için kapatın. Bir sonraki iOS başlatmasında etkili olur.</string>
-    <string name="camera_permission_off">Android\'de iDroid uygulamasının ayarlarından kamera erişimine izin verin.</string>
+    <string name="camera_permission_off">Android\'de Isla uygulamasının ayarlarından kamera erişimine izin verin.</string>
     <string name="camera_wide">Ultra geniş açıyı tercih et</string>
     <string name="camera_wide_detail">iPhone\'un arka kamerası bir sonraki açılışında en geniş görüş açısını kullanır. iOS\'taki yakınlaştırma etiketleri değişmez.</string>
     <string name="settings_pip">Resim içinde resim</string>
@@ -250,9 +250,9 @@
     <string name="settings_delete_system_failed">Sistemin tamamı silinemedi.</string>
     <string name="settings_delete_system_installing">Bir uygulama yükleniyor. Bitince yeniden deneyin.</string>
     <string name="settings_shutdown_all">Tüm örnekleri kapat</string>
-    <string name="settings_shutdown_all_detail">Çalışan tüm iDroid sistemlerini durdurur ve belleği boşaltmak için uygulamayı kapatır</string>
+    <string name="settings_shutdown_all_detail">Çalışan tüm Isla sistemlerini durdurur ve belleği boşaltmak için uygulamayı kapatır</string>
     <string name="settings_shutdown_all_confirm">Tüm örnekler kapatılsın mı?</string>
-    <string name="settings_shutdown_all_confirm_detail">Çalışan tüm iDroid sistemleri durur ve uygulama kapanır. Yüklü uygulamalar ve veriler kalır.</string>
+    <string name="settings_shutdown_all_confirm_detail">Çalışan tüm Isla sistemleri durur ve uygulama kapanır. Yüklü uygulamalar ve veriler kalır.</string>
     <string name="settings_shutdown_all_action">Kapat</string>
     <string name="settings_mac_touch">macOS dokunmatik girişi</string>
     <string name="settings_mac_touchscreen">Yerel dokunmatik ekran</string>
@@ -294,13 +294,13 @@
     <string name="logs_failed">Günlükler toplanamadı: %1$s</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_licenses">Lisanslar</string>
-    <string name="about_body">iDroid, bir iPhone\'un sistemini, iOS\'u, bir Android uygulamasının içinde doğrudan bu aygıtın işlemcisi üzerinde çalıştırır.</string>
+    <string name="about_body">Isla, bir iPhone\'un sistemini, iOS\'u, bir Android uygulamasının içinde doğrudan bu aygıtın işlemcisi üzerinde çalıştırır.</string>
     <string name="about_site">Web sitesi</string>
     <string name="about_source">Kaynak kodu</string>
     <string name="about_releases">Tüm sürümler</string>
-    <string name="about_firmware">iOS aygıt yazılımı Apple\'ın yazılımıdır; Apple\'ın sunucularından indirilir ve Apple\'ın lisansı kapsamında kullanılır; iDroid bunun hiçbirini içermez. iDroid, Apple veya Google ile bağlantılı değildir.</string>
-    <string name="about_trademark">iDroid adı ve simgesi projeye aittir: kodun lisansı bunlar üzerinde hiçbir hak vermez (kaynakta TRADEMARKS.md).</string>
-    <string name="licenses_body">iDroid özgür yazılımdır: GNU Genel Kamu Lisansı\'nın 3. sürümü veya (isteğinize bağlı olarak) daha yeni bir sürümü altında dağıtabilir ve değiştirebilirsiniz. Hiçbir garanti vermez.</string>
+    <string name="about_firmware">iOS aygıt yazılımı Apple\'ın yazılımıdır; Apple\'ın sunucularından indirilir ve Apple\'ın lisansı kapsamında kullanılır; Isla bunun hiçbirini içermez. Isla, Apple veya Google ile bağlantılı değildir.</string>
+    <string name="about_trademark">Isla adı ve simgesi projeye aittir: kodun lisansı bunlar üzerinde hiçbir hak vermez (kaynakta TRADEMARKS.md).</string>
+    <string name="licenses_body">Isla özgür yazılımdır: GNU Genel Kamu Lisansı\'nın 3. sürümü veya (isteğinize bağlı olarak) daha yeni bir sürümü altında dağıtabilir ve değiştirebilirsiniz. Hiçbir garanti vermez.</string>
     <string name="licenses_gpl">GNU Genel Kamu Lisansı</string>
     <string name="licenses_notices">Bileşen bildirimleri</string>
     <string name="licenses_components">Diğerlerinden bileşenler</string>
@@ -308,7 +308,7 @@
     <string name="licenses_missing">Bu derlemede %1$s yok.</string>
 
     <!-- New versions (UpdateCheck). -->
-    <string name="update_title">iDroid %1$s kullanılabilir (bu sürüm %2$s)</string>
+    <string name="update_title">Isla %1$s kullanılabilir (bu sürüm %2$s)</string>
     <string name="update_title_beta">Beta derlemesi %1$s kullanılabilir (bu sürüm %2$s)</string>
     <string name="update_no_notes">Bu sürümün sürüm notu yok.</string>
     <string name="update_download">İndir</string>

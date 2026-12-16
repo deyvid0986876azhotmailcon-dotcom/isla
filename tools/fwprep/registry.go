@@ -237,6 +237,12 @@ var phoneAdded = map[string][]kv{
 		{"effective-security-mode-ap", vData(u32(1))},
 		{"effective-security-mode-sep", vData(u32(1))},
 	},
+	// Isla: the artwork subtype of the iPhone 14 Pro (2556) instead of the iPhone 14's, so that
+	// MobileGestalt's ArtworkDeviceSubType answers 2556 and SpringBoard shows the Dynamic Island
+	// (the same answer tools give a real iPhone without one to show it).
+	"product": {
+		{"artwork-device-subtype", vData(u32(2556))},
+	},
 }
 
 // What differs on a watch (Watch7,1: S9, board 8): the chip, and a panel at @2x. Set by
@@ -783,7 +789,7 @@ func makeRegistry(devicetree, out string, camera bool) error {
 
 // Bump whenever what buildRegistry makes changes: a root made before is made again at its
 // next boot (refreshRegistry).
-const registryVersion = "8\n"
+const registryVersion = "8-isla1\n"
 
 // The same for what buildRegistry makes of a watch's tree alone, so that a change there makes
 // the watches' registries again and leaves the phones' (which keep no tree to make one from
