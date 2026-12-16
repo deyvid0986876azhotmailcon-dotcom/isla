@@ -141,6 +141,18 @@ jobs:
           rustup toolchain install   # the one its rust-toolchain.toml names
           rustup target add aarch64-linux-android
 
+      # Isla: las pruebas del traductor que tocan nuestros parches (mezclas de color extendido),
+      # en la máquina de GitHub. No frenan el armado: su resultado se lee en el registro.
+      - name: "Isla: pruebas del traductor (mezclas)"
+        if: steps.gpu-dist.outputs.cache-hit != 'true'
+        continue-on-error: true
+        working-directory: work/src/metal2vulkan
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/m2v-pruebas
+        run: |
+          rustup toolchain install
+          cargo test -p metal2vulkan --lib -- extended_blend engine_extended_range blended
+
       - name: ikernel
         run: scripts/build.sh
 

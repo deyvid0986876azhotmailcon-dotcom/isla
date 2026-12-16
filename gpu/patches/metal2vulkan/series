@@ -45,3 +45,4 @@ Refresh-the-runtime-fingerprint-API-and-shader-table.patch
 Lower-threadgroup-global-addresses-on-phi-edges.patch
 Runtime-align-narrowed-renderArea-to-at-least-64x32.patch
 Runtime-import-host-memory-non-coherently-on-PanVK-t.patch
+BGR10_XR-blends-by-the-source-s-color-in-the-shader-.patch
