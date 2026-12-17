@@ -3,6 +3,7 @@
 // ikernel: runs one iOS program from the firmware root with this process as its kernel.
 //
 //   ikernel --root DIR [--log trap,missing,load,vm,path] [-e KEY=VALUE]... /guest/path [args...]
+#include <cerrno>
 #include <cstdint>
 #include <dirent.h>
 #include <signal.h>
@@ -52,7 +53,7 @@ namespace {
 void usage() {
   fprintf(stderr,
           "usage: ikernel --root DIR [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
-          "[--phone-display WxH@SCALE] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
+          "[--phone-display WxH@SCALE] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--cores LIST] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
           "[--scratch DIR] [--pacga-trap] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
           "[--avc-decoder] [--hevc-decoder] [--avc-encoder] "
           "/guest/program [args...]\n");
@@ -71,6 +72,28 @@ uint32_t parse_log(const char* s) {
     for (auto& n : kNames)
       if (strcmp(tok, n.n) == 0) m |= static_cast<uint32_t>(n.l);
   return m;
+}
+
+// --cores LIST (for example 4-7, or 0,4-7): every thread of every guest process runs only on
+// these processors. Set before the first guest process exists, so that all of them and their
+// threads inherit it (forks and execs keep it). For measuring whether the panel's pace depends
+// on the processors the host's scheduler picks; a cpuset that leaves none of them overrides it.
+void pin_cores(const char* list) {
+  cpu_set_t set;
+  CPU_ZERO(&set);
+  char buf[64];
+  snprintf(buf, sizeof buf, "%s", list);
+  for (char* tok = strtok(buf, ","); tok; tok = strtok(nullptr, ",")) {
+    const char* dash = strchr(tok, '-');
+    const int from = atoi(tok), to = dash ? atoi(dash + 1) : from;
+    for (int c = from; c <= to && c < CPU_SETSIZE; ++c)
+      if (c >= 0) CPU_SET(c, &set);
+  }
+  if (CPU_COUNT(&set) == 0) usage();
+  if (sched_setaffinity(0, sizeof set, &set) != 0)
+    logf("ikernel: --cores %s: %s", list, strerror(errno));
+  else
+    logf("ikernel: guest threads on processors %s", list);
 }
 
 // Until the guest's handlers are in place: a system call the host's own seccomp filter
@@ -101,6 +124,7 @@ int main(int argc, char** argv) {
   const char* wifi_socket = nullptr;
   int first_pid = -1;
   bool sileo_enabled = false;
+  const char* cores = nullptr;
   const char* envs[64];
   int nenv = 0;
   envs[nenv++] = "PATH=/usr/bin:/bin:/usr/sbin:/sbin";
@@ -185,6 +209,7 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--sileo")) sileo_enabled = true;
     else if (!strcmp(argv[i], "--tweaks")) proc::g_tweaks_enabled = true;
     else if (!strcmp(argv[i], "--no-qos-nice")) threads::g_qos_nice = false;
+    else if (!strcmp(argv[i], "--cores") && i + 1 < argc) cores = argv[++i];
     else if (!strcmp(argv[i], "--only") && i + 1 < argc) snprintf(g_log_only, sizeof g_log_only, "%s", argv[++i]);
     else usage();
   }
@@ -207,6 +232,7 @@ int main(int argc, char** argv) {
          static_cast<unsigned long long>(files.rlim_cur), static_cast<unsigned long long>(was.rlim_cur),
          files.rlim_cur <= fileport::kPrivate ? ": too few for fileports" : "");
   threads::qos_nice_init();
+  if (cores) pin_cores(cores);
   if (scratch) path::set_shm_parent(scratch);
   path::set_root(root);
   if (display) {
