@@ -643,14 +643,24 @@ class Host {
           rp.scalars_out = 1;
           const auto result = gpulink::run_swap(
               [&] {
-                const bool ok = display_wait(fd, peer.get(), rq.in[3], rq.in[4], rq.in[5], &now) == kIOReturnSuccess;
+                // No wait for the frame's render here: the device shows a present once the
+                // command buffers that write its surface are submitted to the GPU, and its one
+                // queue runs the window's copy after them (reims-vgpu's present.rs). Waiting for the
+                // render's event as well held every frame for the GPU, the completion's post
+                // and this thread's wake in turn before the copy was even queued.
                 if (frame) frame->mark(FrameTrace::Ready);
-                return ok;
+                return true;
               },
               [&](uint64_t* copied) {
                 if (g_verbose) ready = trace_now_ms();
+                // The copy runs behind the frame's render on the GPU, so it waits as long as the
+                // render's event would have (in[5]) and the copy's own time after it.
                 const bool ok = present(static_cast<uint32_t>(rq.in[0]), copied, rq.in[1], rq.in[2],
-                                        frame ? &*frame : nullptr) == kIOReturnSuccess;
+                                        frame ? &*frame : nullptr,
+                                        static_cast<int>(rq.in[5]) + kPresentDrawnMs) == kIOReturnSuccess;
+                // The panel link reads the surface's pages where the device declined the
+                // picture: they hold the frame only once its render has finished.
+                if (!ok) display_wait(fd, peer.get(), rq.in[3], rq.in[4], rq.in[5], &now);
                 if (frame) frame->mark(FrameTrace::Returned);
                 return ok;
               },
@@ -3489,7 +3499,7 @@ class Host {
   // wait took to time out otherwise (which still reaches ADPF; only drawn frames enter the
   // swap-to-picture statistics).
   int32_t present(uint32_t surface, uint64_t* copied, uint64_t since_ns, uint64_t period_ns,
-                  FrameTrace* frame = nullptr) {
+                  FrameTrace* frame = nullptr, int drawn_ms = kPresentDrawnMs) {
     *copied = 0;
     if (!display_out_) return kIOReturnUnsupported;
     if (surface == 0) {
@@ -3521,7 +3531,7 @@ class Host {
     display_out_->note_presented();
     const uint64_t seqno = stage.posted(post_present(surface));
     auto pending = copies_.emplace(seqno, CopyState::kPending).first;
-    copy_changed_.wait_for(hold, std::chrono::milliseconds(kPresentDrawnMs),
+    copy_changed_.wait_for(hold, std::chrono::milliseconds(drawn_ms),
                            [&] { return pending->second != CopyState::kPending; });
     const CopyState state = pending->second;
     if (frame) {
@@ -3534,7 +3544,7 @@ class Host {
     if (drawn)
       *copied = 1;
     else if (++presents_not_drawn_ <= 10 || presents_not_drawn_ % 256 == 0)
-      say("the display: no copy of surface %u's present after %d ms (%llu so far)", surface, kPresentDrawnMs,
+      say("the display: no copy of surface %u's present after %d ms (%llu so far)", surface, drawn_ms,
           (unsigned long long)presents_not_drawn_.load());
     hold.unlock();
     // Placement also needs the measured work when performance hints are disabled.
