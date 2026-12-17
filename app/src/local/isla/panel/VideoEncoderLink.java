@@ -271,8 +271,13 @@ final class VideoEncoderLink implements Closeable {
                 throws IOException {
             CodecCapabilities caps = info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC);
             MediaCodecInfo.VideoCapabilities video = caps.getVideoCapabilities();
-            if (!video.isSizeSupported(width, height)) throw new IOException("Size not supported");
-            if (!video.areSizeAndRateSupported(width, height, fps))
+            // Isla: an encoder that lists a 16x16 alignment (MediaTek's) takes 1080 lines all the
+            // same: it codes 1088 and crops, as a phone's own 1080p recording does.
+            int wa = Math.max(video.getWidthAlignment(), 1), ha = Math.max(video.getHeightAlignment(), 1);
+            int alignedW = (width + wa - 1) / wa * wa, alignedH = (height + ha - 1) / ha * ha;
+            if (!video.isSizeSupported(width, height) && !video.isSizeSupported(alignedW, alignedH))
+                throw new IOException("Size " + width + "x" + height + " not supported");
+            if (!video.areSizeAndRateSupported(width, height, fps) && !video.areSizeAndRateSupported(alignedW, alignedH, fps))
                 Log.w(TAG, "Encoder does not list " + width + "x" + height + " at " + fps + " fps, trying");
             for (int color : caps.colorFormats)
                 if (color == CodecCapabilities.COLOR_FormatYUV420SemiPlanar) semiPlanar = true;
