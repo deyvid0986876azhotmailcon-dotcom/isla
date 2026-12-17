@@ -50,7 +50,8 @@ final class BootStats {
     static int optionWidth(String arg) {
         return "--no-qos-nice".equals(arg) || "--sileo".equals(arg)
                 || "--tweaks".equals(arg) || "--avc-decoder".equals(arg)
-                || "--hevc-decoder".equals(arg) || "--pacga-trap".equals(arg) ? 1 : 2;
+                || "--hevc-decoder".equals(arg) || "--avc-encoder".equals(arg)
+                || "--pacga-trap".equals(arg) ? 1 : 2;
     }
 
     /** Keep developer arguments intact while excluding iPhone-only flags on other guests. */

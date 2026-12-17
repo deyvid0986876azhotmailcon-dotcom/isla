@@ -227,8 +227,10 @@ Sys open_bridge(int flags, const char* name, uint8_t stream, unsigned decoder = 
       close(fd);
       return Sys::fail(d::err(err));
     }
-    int rcvbuf = 4 * 1024 * 1024;
-    int sndbuf = 512 * 1024;
+    // The encoder sends whole frames and gets compressed ones back.
+    const bool encoder = !strcmp(name, "avcenc.sock");
+    int rcvbuf = encoder ? 1024 * 1024 : 4 * 1024 * 1024;
+    int sndbuf = encoder ? 4 * 1024 * 1024 : 512 * 1024;
     setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
     setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
     uint8_t admitted;
@@ -396,6 +398,11 @@ Sys do_open(int64_t dirfd, uint64_t p, int dflags, int mode) {
     if (!avc::is_service(g_exe_path) || (lflags & O_ACCMODE) != O_RDWR)
       return Sys::fail(d::EACCES_);
     return open_bridge(lflags | O_CLOEXEC, "avc.sock", 0, codec);
+  }
+  if (avc::enc_requested && !strcmp(host_path, avc::kEncoderDevice)) {
+    if (!avc::enc_registered.load() || !avc::is_encoder_service(g_exe_path) || (lflags & O_ACCMODE) != O_RDWR)
+      return Sys::fail(d::EACCES_);
+    return open_bridge(lflags | O_CLOEXEC, "avcenc.sock", 0, avc::kAvc);
   }
   if (!strcmp(host_path, "/dev/idroid-folder")) {
     if ((lflags & O_ACCMODE) != O_RDWR || !folder_provider()) return Sys::fail(d::EACCES_);

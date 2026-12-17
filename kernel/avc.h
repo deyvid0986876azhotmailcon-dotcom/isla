@@ -18,6 +18,15 @@ inline constexpr char kMacWebKitGpuSuffix[] =
     "/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU";
 inline constexpr char kDevice[] = "/dev/idroid-avc";
 inline constexpr char kHevcDevice[] = "/dev/idroid-hevc";
+// The H.264 encoder (avcenc.cpp) replaces the guest's software one in the camera
+// daemon and in the remote compression server.
+inline bool enc_requested = false;
+inline std::atomic<bool> enc_registered{false};
+inline constexpr char kCameraService[] = "/usr/libexec/cameracaptured";
+inline constexpr char kEncoderDevice[] = "/dev/idroid-avcenc";
+inline bool is_encoder_service(const char* exe) {
+  return exe && (!strcmp(exe, kService) || !strcmp(exe, kCameraService));
+}
 
 inline bool is_mac_service(const char* exe) {
   if (!exe) return false;
@@ -37,14 +46,17 @@ struct Target {
   uintptr_t factory;           // iOS built-in avc1 factory (0 on macOS: bundle fallback)
   uintptr_t hevc_factory;      // iOS built-in hvc1 factory (0 on macOS: bundle fallback)
   uintptr_t create_session;    // macOS VTDecompressionSessionCreateWithOptions (0 on iOS)
+  uintptr_t enc_registration;  // VTRegisterVideoEncoderWithInfo (0: no encoder)
+  uintptr_t enc_factory;       // H264SW's avc1 encoder factory
 };
 
 // iPhone14,7 24B156 and MacBookAir10,1 26B131. VTRegisterVideoDecoderWithInfo,
 // VTDecompressionSessionCreateWithOptions and dlsym are guest exports.
 // Never assume the same entry points or decoder ABI on another release or device.
 inline constexpr Target kTargets[] = {
-    {false, 0x8f9fb4f80a791a26ull, 0x18e93db08, 0x18046058c, 0x245fc5234, 0x246181c98, 0},
-    {true, 0x26908b8edcb12448ull, 0x196e24f9c, 0x180461bcc, 0, 0, 0x196c23444},
+    {false, 0x8f9fb4f80a791a26ull, 0x18e93db08, 0x18046058c, 0x245fc5234, 0x246181c98, 0, 0x18eba31ec,
+     0x245fc826c},
+    {true, 0x26908b8edcb12448ull, 0x196e24f9c, 0x180461bcc, 0, 0, 0x196c23444, 0, 0},
 };
 
 // Active target selected by signals.cpp once the release cache UUID and code ranges match.
@@ -53,6 +65,8 @@ inline Target active{};
 // Called in guest context, with the VideoToolbox decoder factory ABI.
 int create(unsigned codec, void* allocator, void** decoder);
 int create_hevc(unsigned codec, void* allocator, void** decoder);
+// Called in guest context, with the VideoToolbox encoder factory ABI (avcenc.cpp).
+int create_encoder(unsigned codec, void* allocator, void** encoder);
 // Called in guest context once on the first VTDecompressionSessionCreateWithOptions in macOS.
 int mac_create_session(void* a0, void* a1, void* a2, void* a3, void* a4, void* a5, void* a6);
 }  // namespace idroid::avc

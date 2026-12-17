@@ -36,6 +36,10 @@ final class Kernel {
     private static final String AVC_DECODER = "--avc-decoder";
     private static final String HEVC_DECODER = "--hevc-decoder";
     private static VideoDecoderLink video;  // owned by this boot, not by an Activity
+    // The H.264 encoder on Android's chip, on by default on the phone. A file
+    // avcenc.off in the home folder keeps the guest's software encoder.
+    private static final String AVC_ENCODER = "--avc-encoder";
+    private static VideoEncoderLink encoder;
     private static volatile int generation;  // one more for each boot, to tell a watcher its boot is gone
     private static final Object bootLock = new Object();  // a boot beginning and a watcher reporting do not cross
 
@@ -92,6 +96,7 @@ final class Kernel {
             if (current == Device.MAC) activeMacPanelSpec = savedMacPanelSpec(c);
             if ((current == Device.PHONE || current == Device.MAC) && video == null)
                 video = VideoDecoderLink.reattach(home(c));
+            if (current == Device.PHONE && encoder == null) encoder = VideoEncoderLink.reattach(home(c));
             return State.RUNNING;
         }
         synchronized (bootLock) {
@@ -232,6 +237,14 @@ final class Kernel {
             video = VideoDecoderLink.forBoot(home, !decoders.isEmpty());
             if (video != null) cmd.addAll(beforeExtra, decoders);
         }
+        if (encoder != null) {
+            encoder.close();
+            encoder = null;
+        }
+        if (device == Device.PHONE) {
+            encoder = VideoEncoderLink.forBoot(home, !safe && !new File(home, "avcenc.off").exists());
+            if (encoder != null) cmd.add(beforeExtra, AVC_ENCODER);
+        }
         try {
             LogShare.beforeBoot(home);
             process = new ProcessBuilder(cmd)
@@ -273,6 +286,10 @@ final class Kernel {
         if (video != null) {
             video.close();
             video = null;
+        }
+        if (encoder != null) {
+            encoder.close();
+            encoder = null;
         }
     }
 

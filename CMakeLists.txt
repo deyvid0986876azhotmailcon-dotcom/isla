@@ -12,11 +12,12 @@ add_compile_options(-Wall -Wextra -Wno-unused-parameter -fno-exceptions -fno-rtt
 
 # Guest callbacks execute host text with the guest's TLS and reserved x18.
 # Atomic operations must not call host runtime dispatch helpers either.
-set_source_files_properties(kernel/avc.cpp PROPERTIES COMPILE_OPTIONS "-ffixed-x18;-mno-outline-atomics")
+set_source_files_properties(kernel/avc.cpp kernel/avcenc.cpp PROPERTIES COMPILE_OPTIONS "-ffixed-x18;-mno-outline-atomics")
 
 add_executable(ikernel
   kernel/main.cpp
   kernel/avc.cpp
+  kernel/avcenc.cpp
   kernel/log.cpp
   kernel/darwin.cpp
   kernel/cred.cpp
