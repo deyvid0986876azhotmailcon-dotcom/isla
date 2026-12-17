@@ -53,6 +53,43 @@ final class CameraYuv {
         }
     }
 
+    /**
+     * Isla: bilinear NV12 scaling, for a still taken larger than the guest's
+     * (CameraLink.guestStill): sample centers meet, in 1/256ths of a pixel.
+     */
+    static void scaleNv12(byte[] src, int sw, int sh, byte[] dst, int at, int dw, int dh) {
+        scalePlane(src, 0, sw, sh, 1, dst, at, dw, dh);
+        scalePlane(src, sw * sh, sw / 2, sh / 2, 2, dst, at + dw * dh, dw / 2, dh / 2);
+    }
+
+    /** One plane of w by h samples, each of `channels` interleaved bytes (2 for NV12's UV). */
+    private static void scalePlane(byte[] src, int from, int sw, int sh, int channels,
+                                   byte[] dst, int at, int dw, int dh) {
+        int[] x0 = new int[dw], fx = new int[dw];
+        for (int x = 0; x < dw; x++) {
+            long p = Math.max(0, ((2L * x + 1) * sw * 256) / (2L * dw) - 128);
+            int i = (int) (p >> 8);
+            if (i >= sw - 1) { x0[x] = (sw - 2) * channels; fx[x] = 256; }
+            else { x0[x] = i * channels; fx[x] = (int) (p & 255); }
+        }
+        int srow = sw * channels, drow = dw * channels;
+        for (int y = 0; y < dh; y++) {
+            long p = Math.max(0, ((2L * y + 1) * sh * 256) / (2L * dh) - 128);
+            int j = (int) (p >> 8), fy = (int) (p & 255);
+            if (j >= sh - 1) { j = sh - 2; fy = 256; }
+            int r0 = from + j * srow, r1 = r0 + srow, out = at + y * drow;
+            for (int x = 0; x < dw; x++) {
+                int i = x0[x], f = fx[x];
+                for (int c = 0; c < channels; c++, out++) {
+                    int a = src[r0 + i + c] & 255, b = src[r0 + i + channels + c] & 255;
+                    int d = src[r1 + i + c] & 255, e = src[r1 + i + channels + c] & 255;
+                    int top = (a << 8) + (b - a) * f, bottom = (d << 8) + (e - d) * f;
+                    dst[out] = (byte) (((top << 8) + (bottom - top) * fy + 32768) >> 16);
+                }
+            }
+        }
+    }
+
     /** Verifies U/V buffers alias the same interleaved NV12 memory (v[i] == u[i + 1]). */
     static boolean isInterleavedNv12(ByteBuffer u, int uRow, int uPixel,
                                      ByteBuffer v, int vRow, int vPixel, int width, int height) {
