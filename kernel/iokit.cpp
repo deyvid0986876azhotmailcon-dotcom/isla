@@ -658,12 +658,6 @@ void add_virtual_services() {
     v.s = s;
     return v;
   };
-  auto flag = [](bool b) {
-    Value v;
-    v.t = Value::kBool;
-    v.b = b;
-    return v;
-  };
   Node n;
   n.name = n.cls = "RgfxAccelerator";
   n.chain = {"RgfxAccelerator", "IOGPU", gpu::kServiceClass, "IOGraphicsAccelerator2",
@@ -672,10 +666,7 @@ void add_virtual_services() {
                   {"IOProviderClass", str("IOResources")},
                   {"IOMatchCategory", str(gpu::kServiceClass)},
                   {"MetalPluginName", str("reims-graphics")},
-                  {"MetalPluginClassName", str("RgfxMetalDevice")},
-                  {"IOGLESBundleName", str("AppleMetalGLRenderer")},
-                  {"IOGLESMetalBundleName", str("AppleMetalGLRenderer")},
-                  {"IOGLESDefaultUseMetal", flag(true)}};
+                  {"MetalPluginClassName", str("RgfxMetalDevice")}};
   publish(std::move(n));
 }
 
