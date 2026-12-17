@@ -18,6 +18,7 @@ public class GpuCacheKeyTest {
         File bundle = root.resolve("reims-graphics").toFile();
         Path compiler = libs.resolve("libreims_vgpu_compile.so");
         Path driver = libs.resolve("libvulkan_freedreno.so");
+        Path kernel = libs.resolve("libikernel.so");
         try {
             Files.write(host.toPath(), new byte[]{1});
             Files.write(compiler, new byte[]{2});
@@ -26,6 +27,8 @@ public class GpuCacheKeyTest {
             Files.setLastModifiedTime(host.toPath(), java.nio.file.attribute.FileTime.fromMillis(10000));
             if (!key.equals(GpuCacheKey.content(host, bundle, "os"))) throw new AssertionError("mtime");
             different(key, host, bundle, "ota");
+            Files.write(kernel, new byte[]{7});
+            if (!key.equals(GpuCacheKey.content(host, bundle, "os"))) throw new AssertionError("kernel");
             Files.write(driver, new byte[]{4});
             different(key, host, bundle, "os");
             Files.delete(driver);
@@ -43,6 +46,7 @@ public class GpuCacheKeyTest {
             Files.deleteIfExists(bundle.toPath());
             Files.deleteIfExists(compiler);
             Files.deleteIfExists(driver);
+            Files.deleteIfExists(kernel);
             Files.deleteIfExists(host.toPath());
             Files.deleteIfExists(libs);
             Files.deleteIfExists(root);

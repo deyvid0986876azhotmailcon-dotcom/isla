@@ -11,12 +11,17 @@ import java.util.Arrays;
 
 /** Content identity across APK replacements. Ordinary boots use the cheap install stamp. */
 final class GpuCacheKey {
+    private static final java.util.List<String> NOT_GPU = Arrays.asList(
+            "libikernel.so", "libfwprep.so", "libidroidpanel.so", "libidroidrelay.so");
+
     private GpuCacheKey() {}
 
     static String content(File host, File bundle, String system) throws IOException {
         // Include optional drivers, their helpers and the compiler, even if their names
         // change. The APK extracts its native libraries into this private directory.
-        File[] libs = host.getParentFile().listFiles((dir, name) -> name.endsWith(".so"));
+        // Isla: but not the app's own pieces that draw nothing. With them in, an update of the
+        // kernel alone threw away every pipeline this phone had made, and the next boot stuttered.
+        File[] libs = host.getParentFile().listFiles((dir, name) -> name.endsWith(".so") && !NOT_GPU.contains(name));
         if (libs == null || !host.isFile()) throw new IOException("Cannot enumerate GPU libraries");
         Arrays.sort(libs);
         MessageDigest hash;

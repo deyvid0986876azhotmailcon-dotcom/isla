@@ -240,15 +240,11 @@ var codePatches = []codePatch{
 		words: []uint32{0xD00DE828, 0xF9468500}},
 	{addr: layeredIconPC, phone: true, sum: "cbd3a71db7e0779fa7444a14bd29b2471c807d579adf0220b5f9013ff69ca85d",
 		words: layeredIconCache()},
-	// CMCapture (24B156): cameracaptured unconditionally calls FigCapturePreloadShaders on
-	// startup, whose background block invokes PrewarmThreadSafeSBPs to dlopen Apple-ISP
-	// VideoProcessor bundles (VIS, NRF, SDOF, Disparity, SmartStyle, CMImaging) and compile
-	// thousands of unused compute pipelines through gpu-host during boot. Skip the call
-	// (nop) while keeping the rest of the block so sDeferredShaderCacheCopySemaphore and
-	// gShaderPreloadingCompleted still finish cleanly; shaders Camera2 actually uses compile
-	// lazily when Camera opens.
-	{addr: 0x1B0929CE8, phone: true, sum: "0c5825e6a2d28ff5a0950f788d54e955d6352bf5541c68fdc7a337a6100639c0",
-		words: []uint32{0xD503201F}},
+	// Isla: CMCapture's call to FigCapturePreloadShaders (bl 0x1B092A048), which iDroid 0.10
+	// replaced in place with a nop. A root that ran that version gets the firmware's own word
+	// back, and the camera's shaders are made before it opens, not while it is used.
+	{addr: 0x1B0929CE8, phone: true, sum: "04ca88f2b88d606239021d6eb03752f117e3f73fb022df93dbe99ab93edf368b",
+		words: []uint32{branch(0x1B0929CE8, 0x1B092A048) | 0x80000000}},
 }
 
 const posterPC = 0x222D56470
@@ -1291,8 +1287,8 @@ func patchCache(dir string) error {
 // (`fwprep job`): the cache's files are patched in place, as `cache -patch-only` does, once for
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
-	watchCachePatchVersion = "2\n"       // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-9\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm
+	watchCachePatchVersion = "2\n"              // 1: the empty face gallery; 2: appsRestoreFile
+	phoneCachePatchVersion = "phone-9-isla-1\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search; 8: Clock and Calendar bases; 9: skip cameracaptured ISP shader prewarm (isla-1: made again)
 )
 
 func refreshCachePatches(root string) error {

@@ -948,6 +948,7 @@ public final class MainActivity extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 29) registerThermalListener();
         if (orientationLock != null) orientationLock.start();
+        syncRequestedOrientation();  // Isla: Settings may have changed it meanwhile
         android.view.Display startDisplay = currentDisplay();
         lastDisplayRotationState = displayRotationState(startDisplay);
         if (panel != null && !mac && !watch) panel.syncRotation();

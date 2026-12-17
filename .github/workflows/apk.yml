@@ -73,6 +73,9 @@ jobs:
           javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/hidden" $(find app/hidden-api -name '*.java')
           CP="$JAR:$O/hidden"; for j in app/libs/runtime/*.jar; do CP="$CP:$j"; done
           javac --release 8 -Xlint:-options -cp "$CP" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
+          # Los gráficos preparados se conservan si solo cambia el núcleo, y se borran si cambia la GPU.
+          javac -cp "$O/classes" -d "$O/pruebas" tests/android/GpuCacheKeyTest.java
+          java -cp "$O/classes:$O/pruebas" local.isla.panel.GpuCacheKeyTest
           # fwprep se compila con su lector de APFS parchado (with-apfs.sh), como en build-fwprep.sh.
           (cd tools/fwprep && CGO_ENABLED=1 ./with-apfs.sh build -o "$O/fwprep" . && CGO_ENABLED=1 ./with-apfs.sh test -run 'Registry' .)
 
