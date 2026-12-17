@@ -24,6 +24,7 @@
 #include "memobj.h"
 #include "proc.h"
 #include "shm.h"
+#include "threads.h"
 #include "vm.h"
 
 namespace idroid::ipc {
@@ -1674,6 +1675,7 @@ uint64_t receive(uint32_t name, uint64_t options, uint8_t* buf, uint32_t cap, in
 // Started lazily in each process (threads do not survive fork).
 
 void futex_private_wait(std::atomic<uint32_t>* w, uint32_t v, const struct timespec* ts) {
+  threads::BlockingGuard bg;
   futex_call(w, FUTEX_WAIT_PRIVATE, static_cast<int>(v), ts);
 }
 void futex_private_wake(std::atomic<uint32_t>* w) { futex_call(w, FUTEX_WAKE_PRIVATE, 1); }

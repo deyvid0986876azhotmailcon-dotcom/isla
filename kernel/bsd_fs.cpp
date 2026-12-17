@@ -1488,7 +1488,12 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       struct pollfd* gfds = gp<struct pollfd>(a[0]);
       std::vector<struct pollfd> fds(gfds, gfds + nfds);
       for (auto& f : fds) f.events = static_cast<short>((f.events & 0x3f) | ((f.events & 0xc0) ? POLLIN : 0));
-      int r = poll(fds.data(), nfds, static_cast<int>(a[2]));
+      const int timeout = static_cast<int>(a[2]);
+      int r;
+      {
+        threads::BlockingGuard bg(timeout != 0);
+        r = poll(fds.data(), nfds, timeout);
+      }
       if (r < 0) { *out = Sys::fail(d::err(errno)); return true; }
       for (uint32_t i = 0; i < nfds; ++i) {
         short ev = fds[i].revents & 0x3f;
@@ -1527,7 +1532,11 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
         int64_t ms = sec * 1000 + (sub + 999999) / 1000000;
         timeout = ms > INT32_MAX ? INT32_MAX : static_cast<int>(ms);
       }
-      int r = poll(fds.data(), fds.size(), timeout);
+      int r;
+      {
+        threads::BlockingGuard bg(timeout != 0);
+        r = poll(fds.data(), fds.size(), timeout);
+      }
       if (r < 0) { *out = Sys::fail(d::err(errno)); return true; }
       for (int k = 0; k < 3; ++k)
         if (sets[k]) memset(sets[k], 0, (static_cast<size_t>(nd) + 31) / 32 * 4);
@@ -1546,7 +1555,12 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       *out = Sys::ok(static_cast<uint64_t>(ready));
       return true;
     }
-    case B_flock: *out = host(flock(static_cast<int>(a[0]), static_cast<int>(a[1]))); return true;
+    case B_flock: {
+      const int op = static_cast<int>(a[1]);
+      threads::BlockingGuard bg(!(op & LOCK_NB));
+      *out = host(flock(static_cast<int>(a[0]), op));
+      return true;
+    }
     case B_getdtablesize: *out = Sys::ok(1000); return true;
     case B_umask: *out = Sys::ok(umask(static_cast<mode_t>(a[0]))); return true;
     case B_mkfifo:

@@ -280,6 +280,7 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       if (a[0] > now) {
         uint64_t ns = (a[0] - now) * commpage::kTimebaseNumer / commpage::kTimebaseDenom;
         struct timespec ts = {static_cast<time_t>(ns / 1000000000), static_cast<long>(ns % 1000000000)};
+        threads::BlockingGuard bg;
         nanosleep(&ts, nullptr);
       }
       return KERN_SUCCESS;

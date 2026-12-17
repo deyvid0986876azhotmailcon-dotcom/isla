@@ -335,7 +335,8 @@ and malformed names. A standalone guest does not run the system daemons.
   the shell serves it on `127.0.0.1:27042` (`--panel-port`) for `tools/panel.py`; the app
   passes `--panel-port 0`, as a TCP port on the loopback interface is open to every program
   on the phone (#1521) and may be taken by another (#114). Frames (when the picture
-  changes, at most 30 FPS on the CPU path), panel power state and the motion sensors' rates
+  changes, at most 60 FPS on the CPU path, bounded by the configured display refresh rate),
+  panel power state and the motion sensors' rates
   go out; touches, button events and sensor samples come in. Serves multiple clients
   simultaneously.
 - **Audio link.** A second socket: `--audio-socket` (`files/audio.sock`), or TCP on the

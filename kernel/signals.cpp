@@ -40,6 +40,7 @@
 #include "log.h"
 #include "memobj.h"
 #include "proc.h"
+#include "threads.h"
 #include "trap.h"
 #include "vm.h"
 
@@ -1889,7 +1890,10 @@ int guest_sigsuspend(ThreadHost* th, uint32_t dmask) {
       pthread_sigmask(SIG_SETMASK, &saved_lmask, nullptr);
       return d::EINTR_;
     }
-    ::sigsuspend(&lmask);
+    {
+      threads::BlockingGuard bg;
+      ::sigsuspend(&lmask);
+    }
   }
 }
 

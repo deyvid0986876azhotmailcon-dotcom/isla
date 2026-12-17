@@ -14,6 +14,7 @@
 
 #include "darwin.h"
 #include "proc.h"
+#include "threads.h"
 #include "vm.h"
 
 namespace idroid::trap {
@@ -70,10 +71,18 @@ Sys do_fcntl_lock(int fd, int cmd, uint64_t arg) {
       if (left <= 0) return Sys::fail(d::ETIMEDOUT_);
       constexpr long kPollNs = 5000000;
       const timespec delay{0, left < kPollNs ? static_cast<long>(left) : kPollNs};
-      if (nanosleep(&delay, nullptr) < 0 && errno != EINTR) return Sys::fail(d::err(errno));
+      int nr;
+      {
+        threads::BlockingGuard bg;
+        nr = nanosleep(&delay, nullptr);
+      }
+      if (nr < 0 && errno != EINTR) return Sys::fail(d::err(errno));
     }
   }
-  if (fcntl(fd, lcmd, &lf) != 0) return Sys::fail(d::err(errno));
+  {
+    threads::BlockingGuard bg(lcmd == F_SETLKW64 || lcmd == F_OFD_SETLKW);
+    if (fcntl(fd, lcmd, &lf) != 0) return Sys::fail(d::err(errno));
+  }
   if (cmd == 7 || cmd == 92) {
     df.type = lf.l_type == F_RDLCK ? 1 : lf.l_type == F_WRLCK ? 3 : 2;
     df.whence = lf.l_whence;

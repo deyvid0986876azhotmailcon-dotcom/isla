@@ -75,5 +75,9 @@ void futex_wake_all(std::atomic<uint32_t>* word);
 // wake: the caller decides whether to re-enter or report it, as XNU's abortable waits do.
 bool wait(std::atomic<uint32_t>* word, uint32_t expect, int64_t timeout_ns,
           bool* interrupted = nullptr);
+// Same futex wait without releasing the workqueue's constrained concurrency slot: safe to
+// call from signal/fault handlers or other contexts that may already hold kernel locks.
+bool wait_raw(std::atomic<uint32_t>* word, uint32_t expect, int64_t timeout_ns,
+              bool* interrupted = nullptr);
 
 }  // namespace idroid::shm

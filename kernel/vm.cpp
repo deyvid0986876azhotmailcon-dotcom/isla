@@ -686,7 +686,7 @@ bool share_at(uint64_t src, uint64_t len, uint64_t dst) {
 
 bool write_held(uint64_t addr) {
   if (addr < g_held_lo.load() || addr >= g_held_hi.load()) return false;
-  while (g_holding.load() == 1) shm::wait(&g_holding, 1, 100 * 1000000ll);
+  while (g_holding.load() == 1) shm::wait_raw(&g_holding, 1, 100 * 1000000ll);
   // One taken while the range was held; a fault there long after it is another matter.
   return monotonic_ns() - g_released_ns.load() < 2 * 1000000000ll;
 }

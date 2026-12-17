@@ -190,7 +190,34 @@ struct Picture {
   uint64_t bytes_per_row;
   bool rgba16f;
 };
-inline constexpr int kMaxFps = 30;
+inline constexpr int kMaxFps = 60;
+// Nominal-deadline scanout pacer: advances `next_scan_us` by the full refresh period while
+// allowing bounded early delivery (period / 10) for VSync jitter. Steady refresh-rate swaps
+// do not phase-beat against the throttle, idle gaps reset the deadline without accumulating
+// burst credit, and sustained faster-than-refresh input stays capped at `cap_fps`.
+struct ScanPacer {
+  uint64_t next_scan_us = 0;
+
+  uint64_t wait_us(uint64_t now_us, int cap_fps) {
+    if (!next_scan_us || cap_fps <= 0) return 0;
+    const uint64_t period = 1000000ULL / static_cast<uint64_t>(cap_fps);
+    const uint64_t early = period / 10;
+    const uint64_t max_deadline = now_us + period + early;
+    if (next_scan_us > max_deadline) next_scan_us = now_us + period;
+    const uint64_t earliest = next_scan_us > early ? next_scan_us - early : 0;
+    return now_us < earliest ? earliest - now_us : 0;
+  }
+
+  void note_scan(uint64_t now_us, int cap_fps) {
+    if (cap_fps <= 0) return;
+    const uint64_t period = 1000000ULL / static_cast<uint64_t>(cap_fps);
+    const uint64_t early = period / 10;
+    if (!next_scan_us || now_us > next_scan_us + early || next_scan_us > now_us + period + early)
+      next_scan_us = now_us + period;
+    else
+      next_scan_us += period;
+  }
+};
 void set_scanout(bool (*lock)(Picture*), void (*unlock)());
 // The picture changed. `shown_by_host`: the GPU's host shows this one itself, so only a client
 // that takes those too reads it.

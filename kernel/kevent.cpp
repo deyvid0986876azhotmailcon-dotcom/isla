@@ -1069,7 +1069,10 @@ int apply(int kq, const Kev& c) {
       while (i >= 0 && g_knotes[i].busy) {
         uint32_t seq = g_busy_seq.load(std::memory_order_acquire);
         temp_unlock();
-        futex_call(&g_busy_seq, FUTEX_WAIT_PRIVATE, static_cast<int>(seq));
+        {
+          threads::BlockingGuard bg;
+          futex_call(&g_busy_seq, FUTEX_WAIT_PRIVATE, static_cast<int>(seq));
+        }
         g_lock.lock();
         if (c.filter == EVFILT_MACHPORT) {
           // A new watch for this port may now be first, or reuse the one-shot slot.
@@ -1861,7 +1864,10 @@ int apply_workloop(int kq, const Kev& c) {
       while (mine() && !g_knotes[i].wl_woken) {
         uint32_t seq = g_wl_seq[i].load(std::memory_order_acquire);
         temp_unlock();
-        futex_call(&g_wl_seq[i], FUTEX_WAIT_PRIVATE, static_cast<int>(seq));
+        {
+          threads::BlockingGuard bg;
+          futex_call(&g_wl_seq[i], FUTEX_WAIT_PRIVATE, static_cast<int>(seq));
+        }
         g_lock.lock();
       }
       --g_wl_waiters[i];
@@ -2468,7 +2474,10 @@ trap::Sys kevent(trap::Ctx& c, int which, const uint64_t* a) {
       rel = {static_cast<time_t>(left / 1000000000), static_cast<long>(left % 1000000000)};
       tp = &rel;
     }
-    futex_call(&g_kqs[kq].seq, FUTEX_WAIT_PRIVATE, static_cast<int>(seq), tp);
+    {
+      threads::BlockingGuard bg;
+      futex_call(&g_kqs[kq].seq, FUTEX_WAIT_PRIVATE, static_cast<int>(seq), tp);
+    }
     g_kqs[kq].waiters.fetch_sub(1, std::memory_order_release);
   }
 }

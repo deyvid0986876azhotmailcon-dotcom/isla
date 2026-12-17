@@ -6,7 +6,7 @@ name: APK
 
 on:
   push:
-    branches: [isla, isla-0.10]
+    branches: [isla, isla-0.10, isla-rapida]
   workflow_dispatch:
 
 # A pull request's newer push ends its older run. A run on main or a tag goes to its end: it is

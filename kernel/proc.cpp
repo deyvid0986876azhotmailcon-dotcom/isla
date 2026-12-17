@@ -2358,6 +2358,7 @@ trap::Sys wait4(trap::Ctx& c, const uint64_t* a) {
     int st = 0;
     pid_t r;
     do {
+      threads::BlockingGuard bg(!(options & WNOHANG));
       r = waitpid(hpid, &st, options);
       if (r < 0 && errno == EINTR && guest_signal_has_pending(c.th))
         return trap::Sys::fail(d::EINTR_);

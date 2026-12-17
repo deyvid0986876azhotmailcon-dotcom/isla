@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "shm.h"
+#include "threads.h"
 
 #include <fcntl.h>
 #include <linux/futex.h>
@@ -327,7 +328,7 @@ void wake_all(std::atomic<uint32_t>* w) {
   futex_wake_all(w);
 }
 
-bool wait(std::atomic<uint32_t>* w, uint32_t expect, int64_t timeout_ns, bool* interrupted) {
+bool wait_raw(std::atomic<uint32_t>* w, uint32_t expect, int64_t timeout_ns, bool* interrupted) {
   struct timespec ts, *tp = nullptr;
   if (timeout_ns >= 0) {
     ts = {static_cast<time_t>(timeout_ns / 1000000000), static_cast<long>(timeout_ns % 1000000000)};
@@ -336,6 +337,11 @@ bool wait(std::atomic<uint32_t>* w, uint32_t expect, int64_t timeout_ns, bool* i
   long r = syscall(SYS_futex, w, FUTEX_WAIT, expect, tp, nullptr, 0);
   if (interrupted) *interrupted = r < 0 && errno == EINTR;
   return !(r < 0 && errno == ETIMEDOUT);
+}
+
+bool wait(std::atomic<uint32_t>* w, uint32_t expect, int64_t timeout_ns, bool* interrupted) {
+  threads::BlockingGuard bg;
+  return wait_raw(w, expect, timeout_ns, interrupted);
 }
 
 void init() {
