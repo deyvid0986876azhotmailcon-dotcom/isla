@@ -180,6 +180,11 @@
     <string name="settings_pad_zoom">Paneli yakınlaştırma</string>
     <string name="settings_pad_zoom_on">İki parmakla iPad ekranını yakınlaştırabilir ve kaydırabilirsiniz. Kıstırma hareketini iPadOS\'a iletmek için kapatın</string>
     <string name="settings_pad_zoom_off">İki parmakla yapılan kıstırma hareketi iPadOS\'a iletilir. iPad ekranını yakınlaştırmak ve kaydırmak için açın</string>
+    <string name="settings_island">Üst çentik</string>
+    <string name="settings_island_off">Kapalı</string>
+    <string name="settings_island_island">Dynamic Island</string>
+    <string name="settings_island_notch">Çentik</string>
+    <string name="settings_island_note">Yalnızca görsel: panelin üzerine çentik veya Dynamic Island çizer. Konuğun güvenli alanları ve ada etkileşimleri değişmez.</string>
 
     <string name="local_open">Yerel IPSW aç</string>
     <string name="local_install">Yerel IPSW\'den hazırlanıyor</string>
@@ -292,7 +297,6 @@
     <string name="logs_text_detail">ZIP dosyası yüklenemezse aygıt ayrıntılarını ve günlüklerden alınan bölümleri gözden geçirin. Paylaşmadan önce kişisel bilgilerinizi kaldırın.</string>
     <string name="logs_collecting">Günlükler toplanıyor…</string>
     <string name="logs_failed">Günlükler toplanamadı: %1$s</string>
-    <string name="settings_about">Hakkında</string>
     <string name="settings_licenses">Lisanslar</string>
     <string name="about_body">Isla, bir iPhone\'un sistemini, iOS\'u, bir Android uygulamasının içinde doğrudan bu aygıtın işlemcisi üzerinde çalıştırır.</string>
     <string name="about_site">Web sitesi</string>
@@ -356,4 +360,6 @@
     <string name="running_channel">Sistem çalışıyor</string>
     <string name="running_title">iOS çalışıyor</string>
     <string name="running_text">Arka planda çalışmaya devam eder; böylece bildirimleri ve zamanlayıcıları sürer.</string>
+    <string name="settings_sileo_downloading">Sileo ve Procursus temel paketleri indiriliyor… %%%1$d</string>
+    <string name="settings_sileo_download_failed">Sileo ve Procursus temel paketleri indirilemedi. Sileo kapalı kalacak.\n\n%1$s</string>
 </resources>

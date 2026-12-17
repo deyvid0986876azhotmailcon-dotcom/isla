@@ -27,6 +27,7 @@
 #include "proc.h"
 #include "shm.h"
 #include "signals.h"
+#include "system_event.h"
 #include "torch.h"
 #include "trap.h"
 #include "vm.h"
@@ -68,26 +69,31 @@ struct AuditSession {
   uint64_t flags;
 };
 struct AuditTable {
+  static constexpr int kCapacity = 128;
+  shm::Lock changes;  // serialize creation, adoption and new port references
   shm::Lock lock;
   int32_t next_asid;
-  AuditSession sessions[128];
+  AuditSession sessions[kCapacity];
 };
-AuditTable* g_audit;
+static_assert(sizeof(AuditTable) <= 16 * 1024);  // preallocated by proc::init_first
+std::atomic<AuditTable*> g_audit;
 
 AuditTable* audit_table() {
-  if (!g_audit) {
-    g_audit = static_cast<AuditTable*>(proc::shared_slot("audit", sizeof(AuditTable)));
-    shm::Hold h(g_audit->lock);
-    if (g_audit->next_asid == 0) {
-      g_audit->next_asid = 100001;
-      auto& s = g_audit->sessions[0];
+  if (auto* t = g_audit.load(std::memory_order_acquire)) return t;
+  auto* t = static_cast<AuditTable*>(proc::shared_slot("audit", sizeof(AuditTable)));
+  {
+    shm::Hold h(t->lock);
+    if (t->next_asid == 0) {
+      t->next_asid = 100001;
+      auto& s = t->sessions[0];
       s.used = true;
       s.asid = 100000;
       s.auid = -1;
       s.flags = 0x1;  // AU_SESSION_FLAG_IS_INITIAL
     }
   }
-  return g_audit;
+  g_audit.store(t, std::memory_order_release);
+  return t;
 }
 
 AuditSession* audit_find_locked(AuditTable* t, int32_t asid) {
@@ -108,6 +114,26 @@ AuditSession* audit_alloc_locked(AuditTable* t, int32_t asid) {
     }
   }
   return nullptr;
+}
+
+// Caller holds changes. IPC message construction reads the audit table
+// with the IPC lock held, so never query ports under the table lock.
+void audit_make_room(AuditTable* t, int32_t requested) {
+  int32_t ids[AuditTable::kCapacity];
+  int n = 0;
+  {
+    shm::Hold h(t->lock);
+    for (const auto& s : t->sessions) {
+      if (!s.used || s.asid == requested) return;
+      if (s.asid != 100000) ids[n++] = s.asid;
+    }
+  }
+  for (int i = 0; i < n; ++i) {
+    if (proc::audit_session_in_use(ids[i])) continue;
+    shm::Hold h(t->lock);
+    if (auto* s = audit_find_locked(t, ids[i])) s->used = false;
+    return;
+  }
 }
 
 void audit_write_addr(const AuditSession& s, uint8_t* dst, size_t len) {
@@ -279,6 +305,12 @@ int32_t audit_auid_of(int32_t asid) {
   return s ? s->auid : -1;
 }
 
+AuditIdentity audit_identity_of_pid(int32_t pid) {
+  shm::Hold change(audit_table()->changes);
+  int32_t asid = proc::asid_of_pid(pid);
+  return {asid, audit_auid_of(asid)};
+}
+
 // launchd's exit status after reboot(): the app (Kernel.watchEnd) tells a shut down from a
 // restart by it when ikernel.reboot is missing.
 constexpr int kRebootHaltStatus = 'H', kRebootRestartStatus = 'R';
@@ -338,6 +370,35 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
     case B_memorystatus_available_memory:
       *out = Sys::ok(mig::self_limit_bytes_remaining());
       return true;
+    case B_record_system_event: {
+      // (type, subsystem, event, payload): the system's report of itself, which launchd and
+      // the other daemons make while they boot (they said "Unable to record system event"
+      // when the call answered ENOSYS). It takes two strings, each within the bytes its kind
+      // holds, and answers EFAULT where they cannot be read and ENAMETOOLONG where one does
+      // not end within them. Nothing is kept of them beyond the kernel's log, so no privilege
+      // is asked for; the answer is the one a caller with the entitlement gets.
+      const uint32_t type = static_cast<uint32_t>(a[0]);
+      const uint32_t subsystem = static_cast<uint32_t>(a[1]);
+      char event[event_detail::kEventMax], payload[event_detail::kPayloadMax];
+      if (int e = event_detail::read_string(a[2], event, event_detail::kEventMax, copy_in)) {
+        ILOG(kTrap, "  record_system_event type %u subsystem %u: event %d", type, subsystem, e);
+        *out = Sys::fail(e);
+        return true;
+      }
+      if (int e = event_detail::read_string(a[3], payload, event_detail::kPayloadMax, copy_in)) {
+        ILOG(kTrap, "  record_system_event type %u subsystem %u: payload %d", type, subsystem, e);
+        *out = Sys::fail(e);
+        return true;
+      }
+      // One line per event, as the log's own lines are: the guest's text may carry newlines.
+      for (char* c = event; *c; ++c)
+        if (*c == '\n') *c = ' ';
+      for (char* c = payload; *c; ++c)
+        if (*c == '\n') *c = ' ';
+      ILOG(kLoad, "system event %u/%u from pid %d: %s (%s)", type, subsystem, proc::self_pid(), event, payload);
+      *out = Sys::ok();
+      return true;
+    }
     case B_proc_rlimit_control:
     case B_process_policy:
     case B_proc_uuid_policy:
@@ -387,6 +448,7 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
         uint64_t fl = 0;
         memcpy(&fl, gp<uint8_t>(a[1]), 8);
         auto* t = audit_table();
+        shm::Hold change(t->changes);
         shm::Hold h(t->lock);
         auto* s = audit_alloc_locked(t, proc::asid());
         if (s) s->flags = fl;
@@ -397,8 +459,9 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
         if (!a[1] || len < 44) { *out = Sys::fail(d::EINVAL_); return true; }
         int32_t pid = 0;
         memcpy(&pid, gp<uint8_t>(a[1]), 4);
-        int32_t id = proc::asid_of_pid(pid);
         auto* t = audit_table();
+        shm::Hold change(t->changes);
+        int32_t id = proc::asid_of_pid(pid);
         shm::Hold h(t->lock);
         auto* s = audit_find_locked(t, id);
         if (!s) { *out = Sys::fail(d::EINVAL_); return true; }
@@ -417,10 +480,15 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       memcpy(&asid, addr + 36, 4);
       const bool assign = asid == -1 /*AU_ASSIGN_ASID*/ || asid == 0 /*AU_DEFAUDITSID*/;
       auto* t = audit_table();
+      shm::Hold change(t->changes);
+      audit_make_room(t, asid);
       {
         shm::Hold h(t->lock);
         if (assign) {
-          do { asid = t->next_asid++; } while (audit_find_locked(t, asid));
+          do {
+            asid = t->next_asid;
+            t->next_asid = asid == INT32_MAX ? 100001 : asid + 1;
+          } while (audit_find_locked(t, asid));
         }
         auto* s = audit_alloc_locked(t, asid);
         if (!s) { *out = Sys::fail(d::ENOMEM_); return true; }
@@ -452,6 +520,7 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       }
       return true;
     case B_audit_session_join: {
+      shm::Hold change(audit_table()->changes);
       uint64_t asid = 0;
       if (ipc::kobject_of(static_cast<uint32_t>(a[0]), &asid) == mig::Kobj::kAuditSession && asid) {
         proc::set_asid(static_cast<int32_t>(asid));
@@ -604,6 +673,19 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       *out = Sys::ok(0);
       return true;
     }
+    case B_coalition_policy_set: {
+      // (cid, flavor, value): a coalition's Darwin-background policy. XNU asks the calling
+      // task's com.apple.private.coalition-policy before it looks the coalition up.
+      char value[16];
+      if (!trap::entitlement(g_exe_path, "com.apple.private.coalition-policy", value, sizeof value)) {
+        *out = Sys::fail(d::EPERM_);
+        return true;
+      }
+      int e = proc::coalition_policy_set(static_cast<uint64_t>(a[0]), static_cast<uint32_t>(a[1]),
+                                         static_cast<uint32_t>(a[2]));
+      *out = e ? Sys::fail(d::err(e)) : Sys::ok(0);
+      return true;
+    }
     case B_persona:
       *out = persona_call(a);
       return true;
@@ -624,11 +706,14 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
         *out = Sys::fail(d::EPERM_);  // all protections on
       }
       return true;
-    case B_audit_session_self:
+    case B_audit_session_self: {
+      shm::Hold change(audit_table()->changes);
       *out = Sys::ok(ipc::kobject_port(mig::Kobj::kAuditSession, static_cast<uint64_t>(proc::asid())));
       return true;
+    }
     case B_audit_session_port: {
       if (!a[1]) { *out = Sys::fail(d::EFAULT_); return true; }
+      shm::Hold change(audit_table()->changes);
       int32_t req = static_cast<int32_t>(a[0]);
       uint64_t asid = (req > 0) ? static_cast<uint64_t>(req) : static_cast<uint64_t>(proc::asid());
       uint32_t port = ipc::kobject_port(mig::Kobj::kAuditSession, asid);
@@ -637,7 +722,7 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       return true;
     }
     case B_getauid: {
-      int32_t auid = audit_auid_of(proc::asid());
+      int32_t auid = audit_identity_of_pid(proc::self_pid()).auid;
       if (!a[0] || !copy_out(a[0], &auid, 4)) { *out = Sys::fail(d::EFAULT_); return true; }
       *out = Sys::ok(0);
       return true;
@@ -647,6 +732,7 @@ bool misc_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       int32_t auid = -1;
       if (!a[0] || !copy_in(&auid, a[0], 4)) { *out = Sys::fail(d::EFAULT_); return true; }
       auto* t = audit_table();
+      shm::Hold change(t->changes);
       shm::Hold h(t->lock);
       auto* s = audit_alloc_locked(t, proc::asid());
       if (!s) { *out = Sys::fail(d::ENOMEM_); return true; }

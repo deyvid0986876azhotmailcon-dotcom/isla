@@ -8,6 +8,7 @@
 #include <signal.h>
 #include <unistd.h>
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -276,26 +277,27 @@ int main(int argc, char** argv) {
   cpu_topo::init();
   shm::init();
   trap::init_status_lock();  // serialize file status flag updates across guest processes
+  hostlink::init_brightness();  // before fork: guest backlight publishes into shm for the panel
   trap::init_ino_cache();  // before the first fork: shared fsgetpath/openbyid inode cache
   iokit::init_panel_power();
   battery::init();  // before the first fork: every guest process reads the same report
   sensors::init();  // the same for location fixes
   wifi::init();
-  if (wifi_socket) wifi::enable();
-  iokit::init();
-  if (battery_socket && hostlink::serve_battery(battery_socket)) {
-    battery::enable();
-    if (!battery::wait_for_report()) logf("ikernel: battery link: no initial reading");
-  }
-  if (wifi_socket && hostlink::serve_wifi(wifi_socket) && !wifi::wait_for_report())
-    logf("ikernel: wifi link: no initial reading");
   torch::init();  // before the first fork: shared torch state and requests
+  if (wifi_socket) wifi::enable();
+  // Start host link listeners before the rest of kernel setup so Android providers
+  // connect and send their initial reports while IOKit, IPC, GPU, and VM initialize.
+  const bool wait_battery = battery_socket && hostlink::serve_battery(battery_socket);
+  if (wait_battery) battery::enable();
+  const bool wait_wifi = wifi_socket && hostlink::serve_wifi(wifi_socket);
   if (torch_socket) hostlink::serve_torch(torch_socket);
+  iokit::init();
   // launchd is pid 1; other first programs (tests) get an ordinary pid, since pid 1
   // makes dyld point stdin/stdout/stderr at /dev/null.
   if (first_pid < 0) first_pid = strcmp(program, "/sbin/launchd") == 0 ? 1 : 100;
   ipc::init(first_pid);
   proc::init_first(first_pid);
+  proc::load_tweak_daemons();
   fileport::init();
   memobj::init();
   iosurface::init();
@@ -305,6 +307,13 @@ int main(int argc, char** argv) {
   // A boot: CoreVideo's rows at the alignment IOSurface's are, before cfprefsd starts.
   if (first_pid == 1) gpu::write_corevideo_alignment();
   vm::reserve_all();
+  if (wait_battery || wait_wifi) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    if (wait_battery && !battery::wait_for_report_until(deadline))
+      logf("ikernel: battery link: no initial reading");
+    if (wait_wifi && !wifi::wait_for_report_until(deadline))
+      logf("ikernel: wifi link: no initial reading");
+  }
   install_signal_handlers();
   install_seccomp();
   char* gargv[64];

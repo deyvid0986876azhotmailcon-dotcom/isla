@@ -2,7 +2,7 @@
 
 // Host test of the shared shm fsgetpath/openbyid inode cache (kernel/bsd_fs.cpp):
 // cross-process fork visibility, >256-byte container paths, fsid isolation,
-// object/listed slot separation, and AppGroup/Application fallback walk priority.
+// object/listed slot separation, fallback walk priority, and renamed sibling recovery.
 //   scripts/test-host.sh
 #include <dirent.h>
 #include <fcntl.h>
@@ -370,6 +370,60 @@ int main() {
           "large AppGroup does not starve /private/var/tmp outside container");
   }
   rm_rf(root2_s);
+
+  // 8. A stale name may belong to a parent none of the fixed roots reaches. Recover
+  // only an immediate sibling on the same volume, even if another file took the name.
+  char root3[path::kMax];
+  snprintf(root3, sizeof root3, "%s/inocachetest-hint.XXXXXX", tmp);
+  if (!mkdtemp(root3)) {
+    perror("mkdtemp");
+    return 2;
+  }
+  std::string root3_s(root3);
+  const char* old_guest = "/private/var/bookmarks/a/b/c/d/e/f/g/h/i/j/old.txt";
+  const char* new_guest = "/private/var/bookmarks/a/b/c/d/e/f/g/h/i/j/renamed.txt";
+  const std::string parent = root3_s + "/private/var/bookmarks/a/b/c/d/e/f/g/h/i/j";
+  bool hint_ok = mkdir_p(parent + "/nested") && mkdir_p(root3_s + "/private/var/tmp");
+  auto touch = [&](const std::string& p) {
+    int fd = open(p.c_str(), O_CREAT | O_WRONLY | O_CLOEXEC, 0644);
+    if (fd < 0) return false;
+    close(fd);
+    return true;
+  };
+  hint_ok = hint_ok && touch(root3_s + old_guest);
+  struct stat original{}, nested{}, fallback{};
+  hint_ok = hint_ok && lstat((root3_s + old_guest).c_str(), &original) == 0 &&
+            rename((root3_s + old_guest).c_str(), (root3_s + new_guest).c_str()) == 0 &&
+            touch(root3_s + old_guest) && touch(parent + "/nested/deeper.txt") &&
+            lstat((parent + "/nested/deeper.txt").c_str(), &nested) == 0 &&
+            touch(root3_s + "/private/var/tmp/fallback.txt") &&
+            lstat((root3_s + "/private/var/tmp/fallback.txt").c_str(), &fallback) == 0;
+  check(hint_ok, "created renamed sibling and replacement under an unsearched parent");
+  if (hint_ok) {
+    path::set_root(root3);
+    uint64_t ino = static_cast<uint64_t>(original.st_ino);
+    check(!trap::find_inode_path(kVarFsid, ino, out, sizeof out),
+          "ordinary fallback does not reach renamed file outside fixed roots");
+    trap::record_inode_path(kVarFsid, ino, old_guest);
+    check(trap::lookup_inode_path(kVarFsid, ino, out, sizeof out) && !strcmp(out, old_guest),
+          "cached hint still names the replaced path");
+    check(trap::find_inode_path(kVarFsid, ino, out, sizeof out, out) && !strcmp(out, new_guest),
+          "stale hint recovers the renamed inode with aliased input and output");
+    check(trap::lookup_inode_path(kVarFsid, ino, out, sizeof out) && !strcmp(out, new_guest),
+          "renamed sibling refreshes the inode cache");
+    check(!trap::find_inode_path(kDevFsid, ino, out, sizeof out, old_guest),
+          "stale parent does not resolve an inode on another guest volume");
+    check(!trap::find_inode_path(kVarFsid, static_cast<uint64_t>(nested.st_ino), out,
+                                 sizeof out, old_guest),
+          "stale parent lookup does not recurse into its subdirectories");
+    check(!trap::find_inode_path(kVarFsid, ino, out, 2, old_guest),
+          "renamed sibling lookup rejects an undersized output buffer");
+    check(trap::find_inode_path(kVarFsid, static_cast<uint64_t>(fallback.st_ino), out,
+                                sizeof out, "/private/var/missing/old.txt") &&
+              !strcmp(out, "/private/var/tmp/fallback.txt"),
+          "missing hinted parent preserves the ordinary fallback");
+  }
+  rm_rf(root3_s);
   if (failures) {
     fprintf(stderr, "%d failure(s)\n", failures);
     return 1;

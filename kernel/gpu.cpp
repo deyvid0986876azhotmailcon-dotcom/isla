@@ -370,7 +370,8 @@ void give_connection(int fd, uint32_t generation, bool good) {
     g_busy.pop_back();
   }
   // One of a client that has ended since, or that failed, is not used again. A failed one
-  // ends the client at the host, as any of its connections' ends does.
+  // ends the client at the host, as any of its connections' ends does, so live attached sockets
+  // stay pooled in g_idle rather than closing overflow ones.
   if (good && generation == g_generation) g_idle.push_back(fd);
   else ::close(fd);
 }
@@ -418,9 +419,13 @@ void close_plain() {
   g_plain.clear();
 }
 
+// Each idle clientless socket holds a gpu-client-* thread in gpu-host, so keep at most one warm
+// socket per guest process and close burst overflow sockets on return.
+constexpr size_t kMaxIdlePlain = 1;
+
 void give_plain(int fd, bool good) {
   std::lock_guard<std::mutex> hold(g_plain_lock);
-  if (good && fd >= fileport::kPrivate && g_plain.size() < 4) {
+  if (good && fd >= fileport::kPrivate && g_plain.size() < kMaxIdlePlain) {
     g_plain.push_back(fd);
     return;
   }

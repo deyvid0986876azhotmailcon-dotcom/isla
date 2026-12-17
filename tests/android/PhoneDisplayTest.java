@@ -32,6 +32,16 @@ public final class PhoneDisplayTest {
         if (!new PhoneDisplay(406, 2).spec().equals("812x1756@2")) throw new AssertionError();
         if (!new PhoneDisplay(406, 3, false, 1220, 2712).spec().equals("1218x2706@3"))
             throw new AssertionError("406 pt on a tall phone");
+        // A 1080 x 2340 panel (Galaxy A56): 360 pt at 3x is its own pixels, 390 pt draws more.
+        PhoneDisplay a56 = new PhoneDisplay(360, 3, false, 1080, 2340);
+        if (!a56.spec().equals("1080x2340@3") || !a56.nativeFit()) throw new AssertionError(a56.spec());
+        PhoneDisplay a56Stock = new PhoneDisplay(390, 3, false, 1080, 2340);
+        if (!a56Stock.spec().equals("1170x2538@3") || a56Stock.nativeFit()) throw new AssertionError(a56Stock.spec());
+        if (new PhoneDisplay(360, 3).nativeFit()) throw new AssertionError("no panel, no native fit");
+        // ikernel refuses a --phone-display width it does not know, and iOS does not boot: these
+        // are the widths kernel/identity.cpp accepts and tests/host/identitytest.cpp checks.
+        if (!java.util.Arrays.equals(PhoneDisplay.WIDTHS, new int[] {320, 346, 360, 390, 406, 460, 520}))
+            throw new AssertionError("PhoneDisplay.WIDTHS changed: change kernel/identity.cpp too");
         checkNativeRim();
         PhoneDisplay stock = new PhoneDisplay(390, 3);
         if (stock.effective(java.util.Collections.emptyList()) != null) throw new AssertionError();

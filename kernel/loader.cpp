@@ -10,6 +10,9 @@
 #include <sys/random.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 
 #include <algorithm>
 #include <alloca.h>
@@ -263,7 +266,8 @@ void restore_metal_compositor() {
 // from the GPU (--gpu-not backboardd: a GPU that draws for the apps alone), the words are
 // those of fwprep's second file, which has all but the window server's (appsRestoreFile).
 // With software compositing, idroid-cpu supplies this cache's fallbacks;
-// for a phone process without Metal, idroid-cpu-apps supplies app fallbacks.
+// for a phone process without Metal, idroid-cpu-apps supplies app fallbacks. idroid-always is
+// for what a system needs with a GPU too (HEVC has no encoder: a wallpaper is saved as PNG).
 // Their terminators keep a short read from installing a partial overlay.
 void apply_cache_words(const char* host_dir, const char* file) {
   char p[path::kMax];
@@ -277,7 +281,8 @@ void apply_cache_words(const char* host_dir, const char* file) {
   ssize_t n = read(fd, text, sizeof text - 1);
   close(fd);
   if (n < 38 || n == sizeof(text) - 1 || memchr(text, 0, n)) return;
-  if (strcmp(file, "idroid-cpu") == 0 || strcmp(file, "idroid-cpu-apps") == 0) {
+  if (strcmp(file, "idroid-cpu") == 0 || strcmp(file, "idroid-cpu-apps") == 0 ||
+      strcmp(file, "idroid-always") == 0) {
     if (memcmp(text + n - 4, "end\n", 4) != 0) return;
     n -= 4;
   }
@@ -743,6 +748,7 @@ void map_shared_cache(const char* guest_dir) {
   if (identity::ios() && (!gpu::present() || gpu::kept_from("backboardd"))) {
     apply_cache_words(host, "idroid-cpu");
   }
+  if (identity::ios()) apply_cache_words(host, "idroid-always");
   g_cache_cpu_apps = needs_cpu_apps();
   if (g_cache_cpu_apps) apply_cache_words(host, "idroid-cpu-apps");
   if (identity::phone()) set_counter_rate();
@@ -863,9 +869,32 @@ void reset_and_map_shared_cache(const char* guest_dir) {
 void rewrite_tpidrro(uint64_t addr, uint64_t len) {
   // mrs xN, tpidrro_el0 -> mov xN, x18 (guest thread pointer lives in x18);
   // mrs xN, tpidr_el0   -> mov xN, xzr (guest CPU 0; TPIDR_EL0 holds ThreadHost*).
+  // Both opcodes share the top 26 bits: (w & 0xFFFFFFC0) == 0xD53BD040.
   auto* w = reinterpret_cast<uint32_t*>(addr);
-  uint64_t n = len / 4, hits = 0;
-  for (uint64_t i = 0; i < n; ++i) {
+  uint64_t n = len / 4, hits = 0, i = 0;
+#if defined(__aarch64__)
+  const uint32x4_t mask = vdupq_n_u32(0xFFFFFFC0u);
+  const uint32x4_t target = vdupq_n_u32(0xD53BD040u);
+  for (; i + 16 <= n; i += 16) {
+    const uint32x4_t m0 = vceqq_u32(vandq_u32(vld1q_u32(w + i + 0), mask), target);
+    const uint32x4_t m1 = vceqq_u32(vandq_u32(vld1q_u32(w + i + 4), mask), target);
+    const uint32x4_t m2 = vceqq_u32(vandq_u32(vld1q_u32(w + i + 8), mask), target);
+    const uint32x4_t m3 = vceqq_u32(vandq_u32(vld1q_u32(w + i + 12), mask), target);
+    const uint32x4_t any = vorrq_u32(vorrq_u32(m0, m1), vorrq_u32(m2, m3));
+    if (vmaxvq_u32(any) != 0) {
+      for (uint64_t j = i; j < i + 16; ++j) {
+        if ((w[j] & 0xFFFFFFE0u) == 0xD53BD060u) {
+          w[j] = 0xAA1203E0u | (w[j] & 31);
+          ++hits;
+        } else if ((w[j] & kMrsTpidrMask) == kMrsTpidrEl0) {
+          w[j] = kMovFromXzr | (w[j] & 31);
+          ++hits;
+        }
+      }
+    }
+  }
+#endif
+  for (; i < n; ++i) {
     if ((w[i] & 0xFFFFFFE0u) == 0xD53BD060u) {
       w[i] = 0xAA1203E0u | (w[i] & 31);
       ++hits;

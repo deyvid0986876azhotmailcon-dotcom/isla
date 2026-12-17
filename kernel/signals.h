@@ -81,6 +81,16 @@ static_assert(sizeof(ThreadHost) <= ThreadHost::kAltStackOffset);
 ThreadHost* thread_prepare();
 // Whether thread_suspend_port / thread_resume_port can find this thread (the table holds 1024).
 bool thread_registered(const ThreadHost* th);
+// One live thread as task_threads sees it: copies, so that nothing points into a thread's block
+// once the list is returned.
+struct LiveThread {
+  uint32_t port;  // the name the thread knows its port by
+  uint64_t key;   // the stable IPC key of that port
+};
+// The threads of this process that can run guest code and have a port, at most `max`, for Mach
+// task_threads. The caller makes the send rights from the keys; a thread that ended since is
+// then simply not found by thread_info and the like.
+uint32_t live_threads(LiveThread* out, uint32_t max);
 // The calling thread is about to end (pthread_exit follows): its block may be reused once
 // it is gone.
 void thread_retire();

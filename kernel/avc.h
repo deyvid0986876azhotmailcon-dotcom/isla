@@ -13,6 +13,7 @@ constexpr bool admitted(uint8_t reply, unsigned codec) {
 inline unsigned requested = 0;
 inline std::atomic<unsigned> registered{0};
 inline std::atomic<int> mac_reg_state{0};  // 0 = uninit, 1 = registering, 2 = done
+inline std::atomic<bool> ios_hevc_hooked{false};
 inline constexpr char kService[] = "/usr/libexec/videocodecd";
 inline constexpr char kMacWebKitGpuSuffix[] =
     "/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU";
@@ -67,6 +68,10 @@ int create(unsigned codec, void* allocator, void** decoder);
 int create_hevc(unsigned codec, void* allocator, void** decoder);
 // Called in guest context, with the VideoToolbox encoder factory ABI (avcenc.cpp).
 int create_encoder(unsigned codec, void* allocator, void** encoder);
+// Called in guest context once when iOS videocodecd registers its built-in hvc1 factory:
+// keeps the built-in decoder registered for HEIC/alpha/still-image fallback and adds
+// create_hevc alongside it at a higher VTRating for hardware video playback.
+int register_ios_hevc(unsigned codec, void* info, void* original_factory);
 // Called in guest context once on the first VTDecompressionSessionCreateWithOptions in macOS.
 int mac_create_session(void* a0, void* a1, void* a2, void* a3, void* a4, void* a5, void* a6);
 }  // namespace idroid::avc

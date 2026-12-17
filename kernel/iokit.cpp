@@ -4,6 +4,7 @@
 #include "iokit.h"
 
 #include <sys/mman.h>
+#include <sys/random.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
@@ -11,6 +12,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -28,10 +30,13 @@
 #include <utility>
 #include <vector>
 
+#include "aks.h"
+#include "acm.h"
 #include "battery.h"
 #include "commpage.h"
 #include "gpu.h"
 #include "hostlink.h"
+#include "iokit_package.h"
 #include "iosurface.h"
 #include "ipc.h"
 #include "lock.h"
@@ -42,6 +47,7 @@
 #include "scaler.h"
 #include "shm.h"
 #include "signals.h"
+#include "trap.h"
 #include "vm.h"
 #include "wifi.h"
 
@@ -481,6 +487,7 @@ struct Node {
   Value props;
   int parent = -1;
   std::vector<int> children;
+  std::string socket;  // a package's service (iokit_package.h): where its daemon listens
 };
 
 std::vector<Node> g_nodes;
@@ -522,6 +529,98 @@ int add_node(const Value& v, int parent) {
   return idx;
 }
 
+// The Apple Credential Manager, the kext that holds the authentication contexts (what
+// LocalAuthentication, coreauthd and Settings' passcode screens create and ask). Its client
+// library (ACMKernelControl: IOServiceMatching("AppleCredentialManager"), IOServiceOpen type
+// 0, then one struct method, selector 0, a command in and its answer out) finds no such
+// service here: ACMContextCreate fails with -5, and Photos' Recently Deleted then asks for a
+// passcode that was never set. The service is published so the library gets its connection;
+// each command's id is logged (--log missing).
+void add_credential_manager() {
+  int parent = -1;
+  uint64_t top = 0;
+  for (size_t i = 0; i < g_nodes.size(); ++i) {
+    if (g_nodes[i].cls == "AppleCredentialManager") return;
+    if (parent < 0 && g_nodes[i].cls == "IOResources") parent = static_cast<int>(i);
+    if (g_nodes[i].id > top) top = g_nodes[i].id;
+  }
+  if (parent < 0) return;
+  auto str = [](const char* s) {
+    Value v;
+    v.t = Value::kString;
+    v.s = s;
+    return v;
+  };
+  Node n;
+  n.name = n.cls = "AppleCredentialManager";
+  n.chain = {"AppleCredentialManager", "IOService", "IORegistryEntry", "OSObject"};
+  n.id = top + 1;
+  n.planes = 1;
+  n.props.t = Value::kDict;
+  n.props.dict = {{"IOClass", str("AppleCredentialManager")},
+                  {"IOProviderClass", str("IOResources")},
+                  {"IOUserClientClass", str("AppleCredentialManagerUserClient")}};
+  n.parent = parent;
+  g_nodes[parent].children.push_back(static_cast<int>(g_nodes.size()));
+  g_nodes.push_back(std::move(n));
+}
+
+bool conforms(const Node& n, const std::string& cls);
+bool accepting(const std::string& cls);
+
+// The services packages publish (iokit_package.h), where the boot allows packages theirs:
+// under IOResources, as the services no hardware stands behind are. A package's service is
+// one the system does not have: a class a node already has, or stands for, is left out.
+void add_package_services() {
+  if (!proc::g_sileo_enabled) return;
+  char hp[path::kMax];
+  if (path::resolve("/System/Library/Caches/idroid/package-services.bin", true, hp) != 0) return;
+  int fd = open(hp, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return;
+  std::vector<uint8_t> buf;
+  uint8_t tmp[16384];
+  ssize_t r;
+  while ((r = read(fd, tmp, sizeof tmp)) > 0 && buf.size() < (4u << 20)) buf.insert(buf.end(), tmp, tmp + r);
+  close(fd);
+  Value root;
+  if (!BinParser(buf.data(), buf.size()).parse(&root)) {
+    ILOG(kLoad, "IOKit: the packages' services cannot be read (%s)", hp);
+    return;
+  }
+  const Value* services = root.get("services");
+  if (!services) return;
+  int parent = -1;
+  uint64_t top = 0;
+  for (size_t i = 0; i < g_nodes.size(); ++i) {
+    if (parent < 0 && g_nodes[i].cls == "IOResources") parent = static_cast<int>(i);
+    if (g_nodes[i].id > top) top = g_nodes[i].id;
+  }
+  if (parent < 0) return;
+  for (const Value& v : services->arr) {
+    const Value* cls = v.get("class");
+    const Value* socket = v.get("socket");
+    const Value* props = v.get("props");
+    if (!cls || cls->s.empty() || !socket || socket->s.empty() || !props || props->t != Value::kDict) continue;
+    bool taken = accepting(cls->s);
+    for (size_t i = 0; i < g_nodes.size() && !taken; ++i) taken = conforms(g_nodes[i], cls->s);
+    if (taken) {
+      ILOG(kLoad, "IOKit: a package's service %s is left out: the system has that class", cls->s.c_str());
+      continue;
+    }
+    Node n;
+    n.name = n.cls = cls->s;
+    n.chain = {cls->s, "IOService", "IORegistryEntry", "OSObject"};
+    n.id = ++top;
+    n.planes = 1;
+    n.props = *props;
+    n.socket = socket->s;
+    n.parent = parent;
+    g_nodes[parent].children.push_back(static_cast<int>(g_nodes.size()));
+    g_nodes.push_back(std::move(n));
+    ILOG(kLoad, "IOKit: a package's service %s (%s)", cls->s.c_str(), socket->s.c_str());
+  }
+}
+
 void add_virtual_services() {
   int platform = -1;
   uint64_t top = 0;
@@ -559,6 +658,12 @@ void add_virtual_services() {
     v.s = s;
     return v;
   };
+  auto flag = [](bool b) {
+    Value v;
+    v.t = Value::kBool;
+    v.b = b;
+    return v;
+  };
   Node n;
   n.name = n.cls = "RgfxAccelerator";
   n.chain = {"RgfxAccelerator", "IOGPU", gpu::kServiceClass, "IOGraphicsAccelerator2",
@@ -567,7 +672,10 @@ void add_virtual_services() {
                   {"IOProviderClass", str("IOResources")},
                   {"IOMatchCategory", str(gpu::kServiceClass)},
                   {"MetalPluginName", str("reims-graphics")},
-                  {"MetalPluginClassName", str("RgfxMetalDevice")}};
+                  {"MetalPluginClassName", str("RgfxMetalDevice")},
+                  {"IOGLESBundleName", str("AppleMetalGLRenderer")},
+                  {"IOGLESMetalBundleName", str("AppleMetalGLRenderer")},
+                  {"IOGLESDefaultUseMetal", flag(true)}};
   publish(std::move(n));
 }
 
@@ -1040,11 +1148,13 @@ void load() {
   configure_platform();
   size_disk();
   add_virtual_services();
+  add_credential_manager();
   for (size_t i = 0; i < g_nodes.size() && g_battery < 0; ++i)
     if (conforms(g_nodes[i], "IOPMPowerSource")) g_battery = static_cast<int>(i);
   add_network_stack();
   add_smc();
   add_haptics();
+  add_package_services();  // last: a class of the system's own is never a package's
   ILOG(kLoad, "IOKit registry: %zu nodes", g_nodes.size());
 }
 
@@ -1321,8 +1431,18 @@ struct Connection {
   bool home_button = false;
   uint64_t report_queue = 0;
   uint32_t* fast_path = nullptr;  // a FastPath client's mapping: u32 size, then the latest event
+  int package_fd = -1;  // to the daemon of a package's service (iokit_package.h); -1: none, or lost
 };
 ObjectList<Connection> g_conns;
+
+// One request at a time on a connection to a package's daemon, whichever thread asks.
+std::mutex g_package_locks[16];
+std::mutex& package_lock(uint64_t connection) { return g_package_locks[connection % 16]; }
+
+void close_package(Connection& c) {
+  if (c.package_fd >= 0) close(c.package_fd);
+  c.package_fd = -1;
+}
 
 // The client of IOHIDLib's FastPath (locationd's device motion): reads the latest event
 // through a mapping of its own instead of the queue.
@@ -1490,7 +1610,8 @@ struct SwapLayer {
   // A reference to the surface from SwapEnd until the swap is off the glass, as the display
   // takes one: the compositor may let go of a video's frame once it has given it.
   std::shared_ptr<void> held;
-  bool ycbcr = false;  // the surface is YCbCr the scaler reads: a video's frames
+  bool ycbcr = false;        // the surface is YCbCr the scaler reads: a video's frames
+  bool presentable = false;  // valid_picture_layout() held when the layer was pinned
 };
 struct Swap {
   uint32_t id = 0;
@@ -1499,10 +1620,23 @@ struct Swap {
   std::vector<SwapEvent> waits, signals;
   uint64_t queued_ns = 0;  // when SwapEnd gave it, CLOCK_MONOTONIC: the host times the frame from it
   bool blank = false;      // no swap: the panel is turned off, and shows no surface
-  bool held = false;       // temporary IOSurface ref held across queue wait for eventless swaps
+  bool held = false;       // extra queue reference if no layer holds the eventless swap's surface
 };
 // How long a swap waits for its picture before it is shown as it is.
 constexpr uint32_t kSwapWaitMs = 1000;
+
+bool valid_picture_layout(const iosurface::Props& lay) {
+  const uint32_t w = static_cast<uint32_t>(lay.width), h = static_cast<uint32_t>(lay.height);
+  const bool rgba16f = lay.pixel_format == 0x52476841 && lay.bytes_per_element == 8;  // RGhA
+  const uint64_t bpp = rgba16f ? 8 : 4;
+  const uint64_t row_bytes = uint64_t{w} * bpp;
+  uint64_t tail_rows = 0;
+  return w && h && w <= 8192 && h <= 8192 && (rgba16f || lay.bytes_per_element == 4) &&
+         lay.plane_count == 0 && lay.offset == 0 && lay.element_width == 1 && lay.element_height == 1 &&
+         lay.bytes_per_row >= row_bytes &&
+         !__builtin_mul_overflow(uint64_t{h - 1}, lay.bytes_per_row, &tail_rows) &&
+         tail_rows <= lay.alloc_size && row_bytes <= lay.alloc_size - tail_rows;
+}
 
 // Hold a new front buffer before sending it to the host, but publish its pixels to
 // the panel link only after the GPU wait. Never hold g_front.lock across the wait.
@@ -1515,16 +1649,7 @@ bool prepare_picture(uint32_t swap_id, uint32_t surface_id, hostlink::Picture* p
   }
   uint32_t w = static_cast<uint32_t>(lay.width), h = static_cast<uint32_t>(lay.height);
   const bool rgba16f = lay.pixel_format == 0x52476841 && lay.bytes_per_element == 8;  // RGhA
-  const uint64_t bpp = rgba16f ? 8 : 4;
-  const uint64_t row_bytes = uint64_t{w} * bpp;
-  uint64_t tail_rows = 0;
-  const bool valid_layout =
-      w && h && w <= 8192 && h <= 8192 && (rgba16f || lay.bytes_per_element == 4) &&
-      lay.plane_count == 0 && lay.offset == 0 && lay.element_width == 1 && lay.element_height == 1 &&
-      lay.bytes_per_row >= row_bytes &&
-      !__builtin_mul_overflow(uint64_t{h - 1}, lay.bytes_per_row, &tail_rows) &&
-      tail_rows <= lay.alloc_size && row_bytes <= lay.alloc_size - tail_rows;
-  if (!valid_layout) {
+  if (!valid_picture_layout(lay)) {
     ILOG(kMissing,
          "framebuffer: swap %u surface %u invalid layout (%ux%u, bpe=%u, stride=%llu, planes=%u, elem=%ux%u, alloc=%llu)",
          swap_id, surface_id, w, h, lay.bytes_per_element,
@@ -1776,8 +1901,11 @@ void* show_swaps(void*) {
       g_swaps.pop_front();
     }
     if (swap.blank) {
-      // The GPU's host shows the surface no longer, so the compositor may let go of it.
+      // The GPU's host shows the surface no longer, so the compositor may let go of it
+      // and any pending release signals from the previous swap can fire immediately.
       if (g_front_on_host.exchange(false)) gpu::present_surface(0);
+      for (const SwapEvent& e : shown) gpu::event_signal(e.name, e.value);
+      shown.clear();
       continue;
     }
     const bool trace_frames = log_on(Log::kFrames);
@@ -1820,14 +1948,39 @@ void* show_swaps(void*) {
   return nullptr;
 }
 
-// The panel is turned off: after the swaps given so far, it shows no surface.
+bool is_eventless_swap(const Swap& swap) {
+  return !swap.blank && swap.waits.empty() && swap.signals.empty();
+}
+
+void release_swaps(std::vector<Swap>& swaps) {
+  for (Swap& s : swaps) {
+    if (s.held) iosurface::unhold(s.surface);
+  }
+  // Clearing also drops each SwapLayer::held custom deleter (iosurface::unhold).
+  swaps.clear();
+}
+
+// The panel is turned off: queued eventless swaps are dropped (nothing would see them),
+// evented ones still run, then it shows no surface.
 void swaps_blank() {
-  std::lock_guard<std::mutex> hold(g_swaps_lock);
-  if (g_swaps_pid != getpid()) return;  // no swap of this process went to the GPU's host
-  Swap blank;
-  blank.blank = true;
-  g_swaps.push_back(std::move(blank));
-  g_swaps_changed.notify_one();
+  std::vector<Swap> dropped;
+  bool pushed = false;
+  {
+    std::lock_guard<std::mutex> hold(g_swaps_lock);
+    if (g_swaps_pid != getpid()) return;  // no swap of this process went to the GPU's host
+    while (!g_swaps.empty() && is_eventless_swap(g_swaps.back())) {
+      dropped.push_back(std::move(g_swaps.back()));
+      g_swaps.pop_back();
+    }
+    if (g_swaps.empty() || !g_swaps.back().blank) {
+      Swap blank;
+      blank.blank = true;
+      g_swaps.push_back(std::move(blank));
+      pushed = true;
+    }
+  }
+  if (pushed) g_swaps_changed.notify_one();
+  release_swaps(dropped);
 }
 
 // The event a port of the caller's names in a swap's state: 0 where it is none of the GPU's.
@@ -1861,14 +2014,40 @@ void swap_end(Swap swap) {
     pthread_detach(thread);
     g_swaps_pid = getpid();
   }
-  if (swap.surface && swap.waits.empty() && swap.signals.empty()) {
-    iosurface::Props lay;
-    void* base = nullptr;
-    swap.held = iosurface::hold(swap.surface, &lay, &base);
+  bool presentable_surface = false;
+  if (swap.surface && is_eventless_swap(swap)) {
+    const auto held_layer = std::find_if(swap.layers.begin(), swap.layers.end(),
+                                         [&](const SwapLayer& l) { return l.surface == swap.surface && l.held; });
+    if (held_layer != swap.layers.end()) {
+      // A layer's reference moves with the swap and outlives presentation. Only pin the
+      // surface again for a short state without layers or if its layer hold failed.
+      presentable_surface = held_layer->presentable;
+    } else {
+      iosurface::Props lay;
+      void* base = nullptr;
+      swap.held = iosurface::hold(swap.surface, &lay, &base);
+      presentable_surface = swap.held && valid_picture_layout(lay);
+    }
   }
   swap.queued_ns = frames_now_ns();
+  // Eventless swaps return immediately from SwapEnd; drop superseded older ones
+  // so hidden-display pacing cannot build a backlog or replay stale frames on resume.
+  // Only coalesce when the incoming swap is also eventless so an evented swap's
+  // waits cannot overtake an earlier swap that was about to release previous signals,
+  // and only displace a queued frame with a valid presentable replacement.
+  std::vector<Swap> dropped;
+  if (is_eventless_swap(swap)) {
+    const bool replaces_frame = presentable_surface || Composer::composes(swap);
+    while (!g_swaps.empty() && is_eventless_swap(g_swaps.back()) &&
+           (replaces_frame || (!g_swaps.back().surface && !Composer::composes(g_swaps.back())))) {
+      dropped.push_back(std::move(g_swaps.back()));
+      g_swaps.pop_back();
+    }
+  }
   g_swaps.push_back(std::move(swap));
+  hold.unlock();
   g_swaps_changed.notify_all();
+  release_swaps(dropped);
 }
 
 }  // namespace
@@ -1940,6 +2119,10 @@ void update_cursor_layer(const std::string& inband, uint32_t sid) {
 void reset_after_fork() {
   g_iters.reset_after_fork();
   g_conns.reset_after_fork();
+  // A child has none of its parent's connections (its ports are not the child's): what it
+  // would send to a package's daemon would mix with the parent's.
+  for (std::mutex& m : g_package_locks) new (&m) std::mutex();
+  for (uint64_t i = 0; Connection* c = g_conns.at(i); ++i) close_package(*c);
   new (&g_load_lock) Lock();
   if (!g_loaded.load(std::memory_order_relaxed)) {  // another thread of the parent's was at it, perhaps
     new (&g_nodes) std::vector<Node>();
@@ -2980,6 +3163,29 @@ uint64_t num_of(const Value& d, const char* key) {
   return v && v->t == Value::kNumber ? v->integer() : 0;
 }
 
+// Plane extended-pixel counts are non-negative 32-bit values; reject negative or out-of-range
+// numbers before narrowing so upper bits are never silently truncated.
+bool ext_pixels_of(const Value& d, const char* key, uint32_t* out) {
+  const Value* v = d.get(key);
+  if (!v || v->t != Value::kNumber) return true;
+  if (v->is_float()) {
+    double r = v->real();
+    if (!(r >= 0.0) || r > static_cast<double>(INT32_MAX)) return false;
+    *out = static_cast<uint32_t>(r);
+    return true;
+  }
+  if (v->num > static_cast<uint64_t>(INT32_MAX)) return false;
+  *out = static_cast<uint32_t>(v->num);
+  return true;
+}
+
+bool extended_pixels(const Value& d, iosurface::Plane& plane) {
+  return ext_pixels_of(d, "IOSurfacePlaneExtendedPixelsOnLeft", &plane.ext_left) &&
+         ext_pixels_of(d, "IOSurfacePlaneExtendedPixelsOnRight", &plane.ext_right) &&
+         ext_pixels_of(d, "IOSurfacePlaneExtendedPixelsOnTop", &plane.ext_top) &&
+         ext_pixels_of(d, "IOSurfacePlaneExtendedPixelsOnBottom", &plane.ext_bottom);
+}
+
 bool surface_props(const std::string& ser, iosurface::Props* p) {
   Value d;
   if (!parse_matching(ser, &d) || d.t != Value::kDict) return false;
@@ -3004,15 +3210,19 @@ bool surface_props(const std::string& ser, iosurface::Props* p) {
         o.base = bv->integer();
         o.has_base = true;
       }
-      o.offset = num_of(pl, "IOSurfacePlaneOffset");
+      if (const Value* ov = pl.get("IOSurfacePlaneOffset"); ov && ov->t == Value::kNumber) {
+        o.offset = ov->integer();
+        o.has_offset = true;
+      }
       o.bytes_per_row = num_of(pl, "IOSurfacePlaneBytesPerRow");
       o.size = num_of(pl, "IOSurfacePlaneSize");
       o.bytes_per_element = static_cast<uint16_t>(num_of(pl, "IOSurfacePlaneBytesPerElement"));
       o.element_width = static_cast<uint8_t>(num_of(pl, "IOSurfacePlaneElementWidth"));
       o.element_height = static_cast<uint8_t>(num_of(pl, "IOSurfacePlaneElementHeight"));
+      if (!extended_pixels(pl, o)) return false;
     }
   }
-  return true;
+  return p->plane_count || extended_pixels(d, p->planes[0]);
 }
 
 }  // namespace
@@ -3449,6 +3659,10 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       if (rq.id == 2816 && conn) {
         if (conforms(g_nodes[conn->node], gpu::kServiceClass)) gpu::close(conn->type);
         release_fast_path(*conn);
+        if (!g_nodes[conn->node].socket.empty()) {
+          std::lock_guard<std::mutex> hold(package_lock(rq.kobj_data));
+          close_package(*conn);  // which its daemon sees as the client's end
+        }
       }
       if (rq.id == 2828 || rq.id == 2821) {
         const int n = rq.id == 2828 ? node : conn ? conn->node : -1;
@@ -3485,7 +3699,20 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         out.ret = kIOReturnUnsupported;
         return true;
       }
+      int package_fd = -1;
+      if (!g_nodes[node].socket.empty()) {
+        // The daemon may refuse the client, and is asked before there is a connection.
+        int32_t result = 0;
+        package_fd = iokit_package::open(g_nodes[node].socket.c_str(), g_nodes[node].cls,
+                                         static_cast<uint32_t>(proc::self_pid()), type, &result);
+        if (package_fd < 0) {
+          ILOG(kMissing, "IOServiceOpen %s: its package's daemon answers %#x", g_nodes[node].cls.c_str(), result);
+          out.ret = result;
+          return true;
+        }
+      }
       const uint64_t opened = g_conns.add(node, type);
+      g_conns.at(opened)->package_fd = package_fd;
       if (conforms(g_nodes[node], "IOHIDEventService") && type == kHidFastPathClientType) {
         const MotionSensor* m = motion_sensor_of(node);
         if (!m || m->sensor != hostlink::kDeviceMotion) { out.ret = kIOReturnUnsupported; return true; }
@@ -3544,13 +3771,21 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       std::vector<uint64_t> scalars = rd.scalars();
       std::string inband = rd.inband();
       uint64_t ool_in = rd.u64(), ool_in_size = rd.u64();
-      if (ool_in && ool_in_size && ool_in_size <= (64u << 20))
-        inband.assign(reinterpret_cast<const char*>(ool_in), ool_in_size);
       uint32_t inband_out = rd.u32(), scalar_out = rd.u32();
       // A struct output of more than 4096 bytes is written at ool_output, in the caller.
       uint64_t ool_addr = rd.u64();
       uint64_t ool_out = rd.u64();
       uint64_t ool_written = 0;
+      auto method_reply = [&](const void* data, uint32_t size, const std::vector<uint64_t>& values) {
+        // Swaps and GPU calls take this path every frame. Reserve both counts, the padded
+        // in-band result, the scalars and the OOL size once, after the method sized its reply.
+        const size_t padded = (size_t{size} + 3) & ~size_t{3};
+        out.payload.reserve(4 + padded + 4 + 8 * scalar_out + 8);
+        out.inband(data, size);
+        out.u32(scalar_out);
+        if (scalar_out) out.append(values.data(), 8 * scalar_out);
+        out.u64(ool_written);
+      };
       if (event_port) {
         if (scalar_out > 16) scalar_out = 16;
         std::vector<uint64_t> oscal(scalar_out);
@@ -3561,11 +3796,20 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           out.ret = r;
           return true;
         }
-        out.inband(nullptr, 0);
-        out.u32(scalar_out);
-        for (uint32_t k = 0; k < scalar_out; ++k) out.u64(oscal[k]);
-        out.u64(0);  // ool_output_size
+        method_reply(nullptr, 0, oscal);
         return true;
+      }
+      if (ool_in_size) {
+        // Validate the guest range before resizing inband (up to 64 MiB) on an invalid pointer.
+        if (!ool_in || ool_in_size > (64u << 20) || !vm::range_in_guest(ool_in, ool_in_size)) {
+          out.ret = kIOReturnBadArgument;
+          return true;
+        }
+        inband.resize(ool_in_size);
+        if (!trap::copy_in(inband.data(), ool_in, ool_in_size)) {
+          out.ret = kIOReturnBadArgument;
+          return true;
+        }
       }
       const Connection cn = *conn;
       const std::string& cls = g_nodes[cn.node].cls;
@@ -3575,11 +3819,20 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       const bool frame_call = !log_on(Log::kTrap) &&
                               ((cls == "IOMobileFramebufferShim" && selector >= 4 && selector <= 6) ||
                                (cls == "IOSurfaceRoot" && selector == 58));
+      // Exclude sensitive AppleKeyStore key/plaintext payloads from the raw 120-byte body hex
+      // dump so keychain secrets never enter diagnostic logs.
+      // A request to the credential manager can carry a credential: its own branch below logs
+      // the command's id, and the body stays out of the log.
+      const bool redact_body = (cls == "AppleKeyStore" &&
+                                (selector == 10 || selector == 11 || selector == 43)) ||
+                               cls == "AppleCredentialManager";
       if (log_on(Log::kMissing) && !gpu_call && !frame_call) {
-        char hex[400] = {};
-        uint32_t n = rq.size > 24 + 120 ? 120 : rq.size - 24;
-        for (uint32_t k = 0; k < n; ++k) snprintf(hex + 3 * k, 4, "%02x ", rq.body[k]);
-        logf("  io_connect_method body(%u): %s", rq.size, hex);
+        if (!redact_body) {
+          char hex[400] = {};
+          uint32_t n = rq.size > 24 + 120 ? 120 : rq.size - 24;
+          for (uint32_t k = 0; k < n; ++k) snprintf(hex + 3 * k, 4, "%02x ", rq.body[k]);
+          logf("  io_connect_method body(%u): %s", rq.size, hex);
+        }
         logf("IOConnectCall %s type %u selector %u (in %zu/%zu, out %u/%u/%llu)", cls.c_str(), cn.type,
              selector, scalars.size(), inband.size(), scalar_out, inband_out, (unsigned long long)ool_out);
       }
@@ -3587,7 +3840,41 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       if (scalar_out > 16) scalar_out = 16;
       std::vector<uint8_t> obytes(inband_out);
       std::vector<uint64_t> oscal(scalar_out);
-      if (cls == "IOHIDResource") {
+      if (!g_nodes[cn.node].socket.empty()) {
+        // A package's service: its daemon answers (iokit_package.h).
+        if (async) { out.ret = kIOReturnUnsupported; return true; }
+        const bool ool = ool_addr && ool_out;
+        std::vector<uint8_t> so;
+        {
+          std::lock_guard<std::mutex> hold(package_lock(rq.kobj_data));
+          Connection* live = g_conns.at(rq.kobj_data);
+          if (!live || live->package_fd < 0) { out.ret = iokit_package::kNotAttached; return true; }
+          bool broken = false;
+          out.ret = iokit_package::exchange(live->package_fd, iokit_package::kMethod,
+                                            static_cast<uint32_t>(proc::self_pid()), selector, scalars, inband,
+                                            scalar_out, ool ? static_cast<uint32_t>(std::min<uint64_t>(ool_out, iokit_package::kMaxBytes)) : inband_out,
+                                            &oscal, &so, &broken);
+          if (broken) {
+            logf("ikernel: IOKit service %s of a package: its daemon did not answer selector %u (%#x)", cls.c_str(),
+                 selector, static_cast<uint32_t>(out.ret));
+            close_package(*live);
+          }
+        }
+        if (out.ret) return true;
+        oscal.resize(scalar_out);
+        if (ool) {
+          if (so.size() > ool_out || !vm::range_in_guest(ool_addr, so.size())) {
+            out.ret = kIOReturnBadArgument;
+            return true;
+          }
+          memcpy(reinterpret_cast<void*>(ool_addr), so.data(), so.size());
+          ool_written = so.size();
+          inband_out = 0;
+        } else {
+          obytes = so;
+          inband_out = static_cast<uint32_t>(so.size());
+        }
+      } else if (cls == "IOHIDResource") {
         out.ret = async ? kIOReturnUnsupported : button_method(*conn, selector, scalars, inband);
         if (out.ret) return true;
       } else if (cls == "AppleAPFSContainer" && selector == 9 && inband.size() >= 4 && inband_out >= 2) {
@@ -3688,12 +3975,9 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
             out.ret = kIOReturnNoSpace;
             return true;
           }
-          if (!so.empty()) {
-            if (!vm::range_in_guest(ool_addr, so.size())) {
-              out.ret = kIOReturnBadArgument;
-              return true;
-            }
-            memcpy(reinterpret_cast<void*>(ool_addr), so.data(), so.size());
+          if (!so.empty() && !trap::copy_out(ool_addr, so.data(), so.size())) {
+            out.ret = kIOReturnBadArgument;
+            return true;
           }
           ool_written = so.size();
           inband_out = 0;
@@ -3805,6 +4089,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
               if (iosurface::hold(id, &lp, &base)) {
                 layer.held = std::shared_ptr<void>(base, [id](void*) { iosurface::unhold(id); });
                 layer.ycbcr = lp.plane_count != 0 && scaler::knows(lp);
+                layer.presentable = valid_picture_layout(lp);
               }
               swap.layers.push_back(layer);
             }
@@ -3870,7 +4155,11 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         }
         inband_out = static_cast<uint32_t>(inband.size() - 8);
         obytes.assign(inband.begin() + 8, inband.end());
-      } else if (cls == "AppleKeyStore" && selector == 17) {
+      } else if (cls == "AppleKeyStore" && (selector == 17 || selector == 35)) {
+        // selector 35 (aks_get_extended_device_state) is read by SpringBoard's MobileKeyBag
+        // (-[SBFMobileKeyBag _queue_aksDeviceState]) with the same parser as 17; zeros parse as
+        // sls 0, which SpringBoard takes for a device with a passcode, and cancelling Settings >
+        // General > Shut Down then shows the passcode keypad.
         // aks_get_device_state(handle) returns a DER SET of key/value SEQUENCEs.
         // MobileKeyBag reads the integer "sls" as the device lock state. On a device
         // without a passcode that state is 3 (disabled), distinct from selector 7's flags.
@@ -3883,11 +4172,47 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         inband_out = sizeof state;
         memcpy(obytes.data(), state, sizeof state);
       } else if (cls == "AppleKeyStore" && selector == 43) {
-        // aks_ref_key_create(handle, params): a key kept in the SEP (CryptoTokenKit's
-        // TKLocalSEPRefKey, a Secure Enclave key). There is no SEP here. Saying "done" with an
-        // empty blob made the guest read key type 0 and throw (TikTok); say it is unsupported.
-        out.ret = kIOReturnUnsupported;
-        return true;
+        // aks_ref_key_* multiplexer: scalar[0] is the keybag handle, input struct is a DER
+        // dictionary with operation "o", output struct (often 32 KiB OOL) is DER-encoded.
+        if (async) {
+          out.ret = kIOReturnUnsupported;
+          return true;
+        }
+        if (scalars.size() != 1 || inband.empty() || scalar_out != 0) {
+          out.ret = kIOReturnBadArgument;
+          return true;
+        }
+        std::vector<uint8_t> resp;
+        int32_t r = aks::ref_key_method(static_cast<int32_t>(scalars[0]),
+                                        reinterpret_cast<const uint8_t*>(inband.data()), inband.size(), resp);
+        if (r) {
+          ILOG(kMissing, "AppleKeyStore ref_key -> %#x (in %zu)", r, inband.size());
+          out.ret = r;
+          return true;
+        }
+        if (ool_out) {
+          if (!ool_addr) {
+            out.ret = kIOReturnBadArgument;
+            return true;
+          }
+          if (resp.size() > ool_out) {
+            out.ret = kIOReturnNoSpace;
+            return true;
+          }
+          if (!resp.empty() && !trap::copy_out(ool_addr, resp.data(), resp.size())) {
+            out.ret = kIOReturnBadArgument;
+            return true;
+          }
+          ool_written = resp.size();
+          inband_out = 0;
+        } else {
+          if (resp.size() > inband_out) {
+            out.ret = kIOReturnNoSpace;
+            return true;
+          }
+          obytes.assign(resp.begin(), resp.end());
+          inband_out = static_cast<uint32_t>(resp.size());
+        }
       } else if (cls == "IOPMrootDomain" && selector == 17 && scalar_out >= 1) {
         // kPMRequestIdleSleepRevert -> bool (1 = awake / revert succeeded).
         // powerd calls this in IOPMAssertionDeclareSystemActivityWithProperties;
@@ -3970,14 +4295,84 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           out.ret = kIOReturnUnsupported;
           return true;
         }
+      } else if (cls == "AppleCredentialManager") {
+        // ACMKernelControl's one method: a command ('DRCS' magic, command id at +4, version
+        // 2 at +7, payload from +8) in, its answer out.
+        // The command's id only: what follows it can carry a credential.
+        ILOG(kMissing, "ACM command %#x, selector %u: %zu bytes in, %u out",
+             inband.size() > 4 ? static_cast<uint8_t>(inband[4]) : 0, selector, inband.size(), inband_out);
+        if (selector == 2 && scalar_out >= 1) {
+          // The library's read of the kext's log level (updateLogLevelFromKext): 0.
+          oscal[0] = 0;
+        } else if (selector == 0 && inband.size() >= 8 && !memcmp(inband.data(), "DRCS", 4) &&
+                   (static_cast<uint8_t>(inband[4]) == 0x24 || static_cast<uint8_t>(inband[4]) == 0x34)) {
+          // ACMContextCreate (0x24; 0x34 with the flags): a 21-byte answer, as the library
+          // reads it: the new context's 16-byte identifier, a flag byte, and 4 bytes it keeps
+          // in the context. Identifiers are only names: the kext's contexts hold no secret
+          // here (no passcode is set, and nothing is verified against one).
+          if (inband_out < 21) { out.ret = kIOReturnBadArgument; return true; }
+          inband_out = 21;
+          obytes.assign(21, 0);
+          if (getrandom(obytes.data(), 16, 0) != 16) { out.ret = kIOReturnNoResources; return true; }
+        } else if (selector == 0 && inband.size() >= 8 && !memcmp(inband.data(), "DRCS", 4)) {
+          // The commands of the client library (ACMLib's LibCall_*, by the id at +4; the
+          // library's own code says which reply it reads). No passcode is set, so no
+          // credential is held and no variable has a value.
+          //   0x02 ContextDelete(id), 0x05 ContextAddCredentialWithScope, 0x06 and 0x09
+          //   RemoveCredentialsBy..., no output: done;
+          //   0x19 GetEnvironmentVariable(id u32) -> its value, raw: 4 bytes, 0;
+          //   0x29 ContextGetData(id, type, ...) -> the data, raw: 4 bytes, 0;
+          //   0x33 SEPControl -> a length (u32) and that many bytes (below);
+          //   0x13 ContextGetExternalForm(id), no output: the external form is the
+          //   identifier itself, which the library copies once the call succeeds;
+          //   0x03 ContextVerifyPolicy(id, policy, ...) -> whether it is satisfied (u32)
+          //   and the requirement that would satisfy it (acm.h).
+          switch (static_cast<uint8_t>(inband[4])) {
+            case 0x02: case 0x05: case 0x06: case 0x09: case 0x13:
+              inband_out = 0;
+              break;
+            case 0x19: case 0x29:
+              if (inband_out < 4) { out.ret = kIOReturnNoSpace; return true; }
+              inband_out = 4;
+              obytes.assign(4, 0);
+              break;
+            case 0x03: {
+              if (!acm::device_owner_policy(inband.data(), inband.size())) {
+                out.ret = kIOReturnUnsupported;
+                return true;
+              }
+              if (inband_out < sizeof acm::kUnsatisfiedPasscode) { out.ret = kIOReturnNoSpace; return true; }
+              inband_out = sizeof acm::kUnsatisfiedPasscode;
+              obytes.assign(inband_out, 0);
+              memcpy(obytes.data(), acm::kUnsatisfiedPasscode, inband_out);
+              break;
+            }
+            case 0x33: {
+              // SEPControl (acm.h): a length (u32) and that many bytes, all zero.
+              uint32_t length = 0;
+              if (!acm::sep_control(inband.data(), inband.size(), length)) {
+                out.ret = kIOReturnBadArgument;
+                return true;
+              }
+              if (inband_out < 4 + length) { out.ret = kIOReturnNoSpace; return true; }
+              inband_out = 4 + length;
+              obytes.assign(inband_out, 0);
+              memcpy(obytes.data(), &length, 4);
+              break;
+            }
+            default:
+              out.ret = kIOReturnUnsupported;
+              return true;
+          }
+        } else {
+          out.ret = kIOReturnUnsupported;
+          return true;
+        }
       } else if (!accepting(cls)) {
         out.ret = kIOReturnUnsupported;
         return true;
       }
-      out.inband(obytes.data(), inband_out);
-      out.u32(scalar_out);
-      for (uint32_t k = 0; k < scalar_out; ++k) out.u64(oscal[k]);
-      out.u64(ool_written);  // ool_output_size
+      method_reply(obytes.data(), inband_out, oscal);
       return true;
     }
     default:

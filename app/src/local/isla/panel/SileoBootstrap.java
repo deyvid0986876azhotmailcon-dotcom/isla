@@ -21,19 +21,25 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Opt-in Procursus rootless bootstrap and Sileo runtime management under {@code private/var/jb},
  * isolated from Android framework APIs so host unit tests can exercise extraction, upgrade
- * preservation and virtual package repair directly.
+ * preservation and virtual package repair directly. Neither is part of iDroid or of its APK:
+ * SileoDownload fetches them from their projects when the user turns the setting on.
  */
 final class SileoBootstrap {
     static final String ENABLED = "sileo_enabled_";
     static final String TWEAKS_ENABLED = "tweaks_enabled_";
-    static final String ASSET_ENTRY = "assets/sileo/jb.tar.gz";
+
+    /**
+     * Where the first installation comes from: the tar archive of what goes under
+     * {@code private/var/jb}, made by {@code fwprep sileo tar} of the files SileoDownload
+     * fetched. Its {@code close} fails for an archive that was not written whole.
+     */
+    interface Archive {
+        InputStream open() throws IOException;
+    }
 
     interface ModeSetter {
         void setMode(File f, int mode, boolean directory) throws IOException;
@@ -45,15 +51,6 @@ final class SileoBootstrap {
         return new File(root.getParentFile(), ".sileo-installing");
     }
 
-    static boolean available(File apk, File root) {
-        if (isInstalled(root)) return true;
-        try (ZipFile zip = new ZipFile(apk)) {
-            return zip.getEntry(ASSET_ENTRY) != null;
-        } catch (IOException e) {
-            return false;
-        }
-    }
-
     static boolean isInstalled(File root) {
         File jb = new File(root, "private/var/jb");
         if (Files.exists(pending(root).toPath(), LinkOption.NOFOLLOW_LINKS)) return false;
@@ -61,68 +58,43 @@ final class SileoBootstrap {
                 || new File(jb, ".installed_dopamine").isFile();
     }
 
-    static void installOrRefresh(File apkArchive, File root, boolean enabled) throws IOException {
-        installOrRefresh(apkArchive, root, enabled, SileoBootstrap::setPosixMode);
+    static void installOrRefresh(Archive archive, File root, boolean enabled) throws IOException {
+        installOrRefresh(archive, root, enabled, SileoBootstrap::setPosixMode);
     }
 
     /**
-     * Installs the bundled rootless bootstrap on first opt-in, or refreshes only iDroid's
-     * managed runtime shims when {@code private/var/jb} is already initialized so user-removed
-     * packages, repositories, and even an uninstalled Sileo.app are never restored on upgrade.
+     * Installs the downloaded rootless bootstrap on first opt-in ({@code archive}, null when
+     * nothing is downloaded), or refreshes only iDroid's managed runtime shims when
+     * {@code private/var/jb} is already initialized so user-removed packages, repositories,
+     * and even an uninstalled Sileo.app are never restored on upgrade.
      */
-    static void installOrRefresh(File apkArchive, File root, boolean enabled, ModeSetter modes)
+    static void installOrRefresh(Archive archive, File root, boolean enabled, ModeSetter modes)
             throws IOException {
         if (!enabled) return;
         File jb = new File(root, "private/var/jb");
-        File stamp = new File(root, "System/Library/Caches/idroid/.sileo-stamp");
         boolean initialized = isInstalled(root);
 
-        if (apkArchive != null && apkArchive.isFile()) {
-            try (ZipFile apk = new ZipFile(apkArchive)) {
-                ZipEntry entry = apk.getEntry(ASSET_ENTRY);
-                if (entry != null) {
-                    String want = entry.getCrc() + ":" + entry.getSize() + "\n";
-                    if (!initialized) {
-                        if (!jb.isDirectory() && !jb.mkdirs()) {
-                            throw new IOException("cannot create " + jb);
-                        }
-                        // An archive can contain dpkg/status long before the last entry.
-                        // Mark only first extraction. Never replay it on an existing install.
-                        File installing = pending(root);
-                        Files.createDirectories(installing.getParentFile().toPath());
-                        if (!installing.isFile()) Files.createFile(installing.toPath());
-                        modes.setMode(jb, 0755, true);
-                        try (InputStream raw = apk.getInputStream(entry);
-                             GZIPInputStream gz = new GZIPInputStream(new BufferedInputStream(raw, 65536))) {
-                            extractTar(gz, jb, modes);
-                            // Read through the gzip trailer to verify its checksum.
-                            byte[] tail = new byte[8192];
-                            while (gz.read(tail) != -1) { }
-                        }
-                    }
-                    writeStampIfChanged(stamp, want);
-                } else if (!initialized) {
-                    return;
-                }
+        if (!initialized) {
+            if (archive == null) return;
+            if (!jb.isDirectory() && !jb.mkdirs()) {
+                throw new IOException("cannot create " + jb);
             }
-        } else if (!initialized) {
-            return;
+            // An archive can contain dpkg/status long before the last entry.
+            // Mark only first extraction. Never replay it on an existing install.
+            File installing = pending(root);
+            Files.createDirectories(installing.getParentFile().toPath());
+            if (!installing.isFile()) Files.createFile(installing.toPath());
+            modes.setMode(jb, 0755, true);
+            try (InputStream in = new BufferedInputStream(archive.open(), 65536)) {
+                extractTar(in, jb, modes);
+                // Read to the end, so that closing tells whether the archive was whole.
+                byte[] tail = new byte[8192];
+                while (in.read(tail) != -1) { }
+            }
         }
 
         refreshManagedRuntime(root, jb, modes);
         if (!initialized) Files.delete(pending(root).toPath());
-    }
-
-    private static void writeStampIfChanged(File stamp, String want) throws IOException {
-        if (stamp.isFile()) {
-            String have = new String(readAll(stamp), StandardCharsets.UTF_8);
-            if (want.equals(have)) return;
-        }
-        File parent = stamp.getParentFile();
-        if (parent != null && !parent.isDirectory()) parent.mkdirs();
-        try (OutputStream out = new FileOutputStream(stamp)) {
-            out.write(want.getBytes(StandardCharsets.UTF_8));
-        }
     }
 
     static void refreshManagedRuntime(File root, File jb, ModeSetter modes) throws IOException {

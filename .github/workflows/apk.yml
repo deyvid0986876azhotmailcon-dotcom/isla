@@ -1,12 +1,12 @@
 # Isla (basada en iDroid): arma la APK de Isla en Linux, sin Mac. Las piezas que solo arma
-# Xcode (lo que corre dentro de iOS y los Metal bundles) salen de la APK beta oficial de iDroid
-# hecha del mismo commit (b085237), guardadas en ios.tar en la versión «piezas-ios-b085237» de
+# Xcode (lo que corre dentro de iOS y los Metal bundles) salen de la APK oficial de iDroid
+# hecha del mismo commit (v0.10), guardadas en ios.tar en la versión «piezas-ios-v0.10» de
 # este repositorio y comprobadas por su sha256. El resto se arma acá, como en el original.
 name: APK
 
 on:
   push:
-    branches: [isla]
+    branches: [isla, isla-0.10]
   workflow_dispatch:
 
 # A pull request's newer push ends its older run. A run on main or a tag goes to its end: it is
@@ -156,13 +156,13 @@ jobs:
       - name: ikernel
         run: scripts/build.sh
 
-      - name: Piezas de iOS (de la APK beta oficial de b085237)
+      - name: Piezas de iOS (de la APK oficial v0.10)
         env:
           GH_TOKEN: ${{ github.token }}
-          IOS_SHA256: ${{ vars.IOS_TAR_SHA256 }}
+          IOS_SHA256: fec96d238adcc7757e334517d2e0297e52bb3fc9e3f687cbf86a12b64d813235
         run: |
           mkdir -p build/ios
-          gh release download piezas-ios-b085237 -R "$GITHUB_REPOSITORY" -p ios.tar -D build/ios
+          gh release download piezas-ios-v0.10 -R "$GITHUB_REPOSITORY" -p ios.tar -D build/ios
           echo "$IOS_SHA256  build/ios/ios.tar" | sha256sum -c -
           tar -xf build/ios/ios.tar -C build
           tar -tf build/ios/ios.tar | cut -d/ -f1-3 | sort -u
@@ -206,11 +206,6 @@ jobs:
         with:
           path: build/gpu/driver
           key: ${{ steps.driver.outputs.cache-primary-key }}
-
-      - name: Sileo and Procursus rootless bootstrap
-        run: |
-          command -v zstd >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q zstd; }
-          scripts/build-sileo.sh
 
       - name: Signing key
         id: key

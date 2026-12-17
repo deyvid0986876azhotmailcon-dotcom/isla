@@ -32,6 +32,8 @@ struct Fake {
   int cap = 0;                                        // 0: no advertised limit
   int64_t rate = 16666666;                            // the preferred update rate (-1: no HAL)
   size_t refuse_above = static_cast<size_t>(-1);      // sessions over more threads are refused
+  int32_t refuse_tid = 0;                             // if present in tids, refuse create/setThreads
+  bool drop_refused_tid_on_next_scan = false;         // remove refuse_tid after first refusal
   int creates = 0, sets = 0, closes = 0, scans = 0;
   std::vector<int64_t> targets, reports;
   struct WorkloadIncrease {
@@ -62,10 +64,24 @@ FrameHint::ThreadKind seam_thread_kind(int32_t tid) {
     if (worker == tid) return FrameHint::ThreadKind::kLibrary;
   return FrameHint::ThreadKind::kHost;
 }
+bool has_refused_tid(const int32_t* tids, size_t size) {
+  if (!g->refuse_tid) return false;
+  for (size_t i = 0; i < size; ++i)
+    if (tids[i] == g->refuse_tid) return true;
+  return false;
+}
 void* seam_create(void*, const int32_t* tids, size_t size, int64_t) {
   ++g->creates;
   g->asked.push_back(size);
   g->made.emplace_back(tids, tids + size);
+  if (has_refused_tid(tids, size)) {
+    if (g->drop_refused_tid_on_next_scan) {
+      g->threads.erase(std::remove(g->threads.begin(), g->threads.end(), g->refuse_tid),
+                       g->threads.end());
+      g->drop_refused_tid_on_next_scan = false;
+    }
+    return nullptr;
+  }
   return size > g->refuse_above ? nullptr : static_cast<void*>(g);
 }
 int seam_update_target(void*, int64_t target) { g->targets.push_back(target); return 0; }
@@ -74,6 +90,14 @@ void seam_close(void*) { ++g->closes; }
 int seam_set_threads(void*, const pid_t* tids, size_t size) {
   ++g->sets;
   g->set_to.emplace_back(tids, tids + size);
+  if (has_refused_tid(tids, size)) {
+    if (g->drop_refused_tid_on_next_scan) {
+      g->threads.erase(std::remove(g->threads.begin(), g->threads.end(), g->refuse_tid),
+                       g->threads.end());
+      g->drop_refused_tid_on_next_scan = false;
+    }
+    return -1;
+  }
   return size > g->refuse_above ? -1 : 0;
 }
 int seam_max_threads(void*) { return g->cap; }
@@ -177,8 +201,45 @@ void test_thread_cap() {
   for (int32_t tid = 146; tid <= 150; ++tid) fake.threads.push_back(tid);
   second(hint);
   second(hint);
-  check(fake.sets == 1 && fake.set_to[0].size() == 32,
-        "a grown set is still capped at 32 through setThreads");
+  check(fake.sets == 0, "new background workers outside the cap do not renew the session");
+  fake.window.push_back(150);
+  fake.threads.push_back(151);
+  second(hint);
+  second(hint);
+  check(fake.sets == 1 && fake.set_to[0].size() == 32 && fake.set_to[0][1] == 150,
+        "a new window thread enters the capped session");
+}
+
+void test_placement_snapshot() {
+  Fake fake;
+  g = &fake;
+  fake.self = 10;
+  fake.threads = {10, 11};
+  FrameHint hint(seam_say, test_seams(), &fake);
+  auto frame = [&] { hint.report(4000000, 8000000, true, true); };
+  frame();
+  fake.now += 1000000000;
+  hint.offer_threads({{12, "worker"}, {10, "reporter"}});
+  fake.now += 1100000000;
+  frame();
+  check(fake.scans == 1 && fake.sets == 0 && fake.reports.size() == 2,
+        "resume reports immediately without a stale snapshot or a second scan");
+  std::vector<FrameHint::Thread> workers;
+  for (int tid = 50; tid >= 10; --tid)
+    workers.push_back({tid, tid == 49 ? "reims-vgpu.wind" : "host"});
+  hint.offer_threads(workers);
+  frame();
+  check(fake.scans == 1 && fake.sets == 1 && fake.set_to[0].size() == 32 &&
+        fake.set_to[0][0] == 10 && fake.set_to[0][1] == 49 && fake.set_to[0][2] == 11,
+        "a placement snapshot supplies the names and sorted IDs while keeping the reporter first");
+  hint.offer_threads({{10, "reporter"}});
+  frame();
+  check(fake.sets == 1, "a new scan does not shorten the two second refresh interval");
+  fake.now += 2000000000;
+  hint.offer_threads({{10, "reporter"}, {70, "rvg-compile-1"}});
+  frame();
+  check(fake.scans == 1 && fake.sets == 2 && fake.set_to.back() == std::vector<int32_t>{10},
+        "a fresh snapshot retires workers without re-reading proc");
 }
 
 void test_refused_then_smaller() {
@@ -223,7 +284,7 @@ void test_all_refused_is_not_retried() {
   check(logged("was refused") == 1, "one refusal line");
   fake.threads.push_back(111);
   second(hint);
-  check(fake.scans == 11 && fake.creates == 5, "a refusal also respects the two-second scan interval");
+  check(fake.scans == 12 && fake.creates == 5, "a refusal also respects the two-second scan interval");
   second(hint);
   check(fake.creates == 10 && fake.asked.size() == 10 && fake.asked[5] == 11,
         "a changed set asks once more, from its size down");
@@ -243,7 +304,7 @@ void test_no_hal_is_not_retried() {
   check(logged("has no hint sessions") == 1 && logged("was refused") == 0, "one line naming the HAL");
   fake.threads.push_back(141);
   for (int i = 0; i < 10; ++i) second(hint);
-  check(fake.creates == 6 && fake.scans == 1 && fake.reports.empty(),
+  check(fake.creates == 6 && fake.scans == 2 && fake.reports.empty(),
         "and nothing more: no scan, no session, no report, even when the threads change");
 }
 
@@ -280,20 +341,22 @@ void test_growth_after_a_session() {
   fake.threads = {101, 102, 103, 201, 202, 203, 301};
   FrameHint hint(seam_say, test_seams(), &fake);
   second(hint);
-  check(fake.made.size() == 2 && fake.made[1] == std::vector<int32_t>({101, 102, 103, 201, 202}),
-        "the host's threads come before the library's workers");
-  fake.threads = {101, 102, 103, 104, 105, 201, 202, 203, 301};
+  check(fake.made.size() == 1 && fake.made[0] == std::vector<int32_t>({101, 102, 103}),
+        "library workers are excluded even when total threads are under the cap");
+  fake.threads = {101, 102, 103, 104, 105, 106, 201, 202, 203, 301};
   second(hint);
   second(hint);
-  check(fake.creates == 2 && fake.closes == 0, "the session is changed in place");
-  check(fake.sets == 2 && fake.set_to[0] == fake.threads &&
-        fake.set_to[1] == std::vector<int32_t>({101, 102, 103, 104, 105}),
-        "and takes the new threads ahead of the workers");
+  check(fake.creates == 1 && fake.closes == 0, "the session is changed in place");
+  check(fake.sets == 2 && fake.set_to[0] == std::vector<int32_t>({101, 102, 103, 104, 105, 106}) &&
+            fake.set_to[1] == std::vector<int32_t>({101, 102, 103, 104, 105}),
+        "and grows in place with non-library threads while respecting the cap");
   fake.refuse_above = 10;
-  fake.threads.push_back(302);
+  fake.threads.push_back(107);
   second(hint);
   second(hint);
-  check(fake.sets == 3 && fake.set_to.back() == fake.threads, "a changed set can grow past the old fallback");
+  check(fake.sets == 3 &&
+            fake.set_to.back() == std::vector<int32_t>({101, 102, 103, 104, 105, 106, 107}),
+        "a changed set can grow past the old fallback without adding workers");
 }
 
 void test_recreate_without_set_threads() {
@@ -328,7 +391,8 @@ void test_frame_threads_prioritized() {
   fake.threads = {50, 51, 52, 950, 901, 911, 101, 902, 912, 102, 903, 913, 103, 904, 914, 104, 105, 915, 106};
   FrameHint hint(seam_say, test_seams(), &fake);
   second(hint);
-  check(fake.asked == std::vector<size_t>({19, 5}), "a capped hint session falls back to five threads");
+  check(fake.asked == std::vector<size_t>({15, 5}),
+        "a capped hint session excludes kLibrary workers first and falls back to five threads");
   check(fake.made.size() == 2 &&
             fake.made[1] == std::vector<int32_t>({950, 915, 911, 912, 913}),
         "the window thread is taken ahead of core frame threads, and early vGPU threads do not displace kFrame");
@@ -350,6 +414,39 @@ void test_vgpu_threads_above_host_and_workers() {
   check(fake.made.size() == 2 &&
             fake.made[1] == std::vector<int32_t>({950, 915, 911, 912, 801, 802}),
         "kVgpu threads sit below kFrame and ahead of host and background library threads");
+}
+
+void test_sparse_resume() {
+  Fake fake;
+  g = &fake;
+  fake.threads = {101, 102};
+  FrameHint hint(seam_say, test_seams(), &fake);
+  auto frame = [&](int gap_ms, int work_ms = 3) {
+    fake.now += gap_ms * 1000000LL;
+    hint.report(work_ms * 1000000LL, 8000000);
+  };
+  frame(0);
+  for (int gap : {82, 115, 99, 99, 82}) frame(gap);
+  check(fake.workload_increases.empty() && fake.reports.back() == 3000000,
+        "idle Home Screen updates keep their measured duration");
+  frame(33);
+  check(fake.workload_increases.size() == 1 && fake.reports.back() == 12000000,
+        "the first animation frame after sparse updates gets the resume hint");
+  frame(16);
+  frame(8);
+  check(fake.workload_increases.size() == 1 && fake.reports.back() == 3000000,
+        "ongoing animation does not repeat the hint");
+  for (int i = 0; i < 4; ++i) frame(90, 80);
+  frame(16);
+  check(fake.workload_increases.size() == 1, "expensive frames do not count as idle time");
+  frame(100);
+  frame(100);
+  frame(16);
+  check(fake.workload_increases.size() == 1, "a short slowdown does not count as idle");
+  for (int i = 0; i < 4; ++i) frame(100);
+  frame(300);
+  frame(16);
+  check(fake.workload_increases.size() == 2, "a full idle gap consumes the sparse run");
 }
 
 void test_workload_increase_on_idle_resume() {
@@ -435,12 +532,114 @@ void test_timeout_samples() {
         "a second of only timeouts logs them without a swap-to-picture sample");
 }
 
+void test_library_threads_excluded_at_all_counts() {
+  // <= 32 total threads: kLibrary workers never enter the session, and worker churn does not call setThreads.
+  {
+    Fake fake;
+    g = &fake;
+    fake.window = {101};
+    fake.frame = {102, 103};
+    fake.vgpu = {104};
+    fake.workers = {201, 202, 203, 204};
+    fake.threads = {101, 102, 103, 104, 201, 202, 203};
+    FrameHint hint(seam_say, test_seams(), &fake);
+    second(hint);
+    check(fake.made.size() == 1 && fake.made[0] == std::vector<int32_t>({101, 102, 103, 104}),
+          "kLibrary workers are excluded when total threads <= 32");
+    fake.threads.push_back(204);
+    second(hint);
+    second(hint);
+    check(fake.sets == 0, "spawning a kLibrary worker does not churn the ADPF session");
+  }
+  // > 32 total threads: kLibrary workers are excluded and 32-thread ceiling is preserved.
+  {
+    Fake fake;
+    g = &fake;
+    fake.self = 500;
+    for (int32_t tid = 101; tid <= 135; ++tid) fake.threads.push_back(tid);
+    for (int32_t tid = 201; tid <= 208; ++tid) {
+      fake.workers.push_back(tid);
+      fake.threads.push_back(tid);
+    }
+    fake.threads.push_back(500);
+    FrameHint hint(seam_say, test_seams(), &fake);
+    second(hint);
+    bool has_worker = false;
+    if (!fake.made.empty()) {
+      for (int32_t tid : fake.made[0])
+        if (tid >= 201 && tid <= 208) has_worker = true;
+    }
+    check(fake.made.size() == 1 && fake.made[0].size() == 32 && !has_worker,
+          "over 32 threads, session preserves the 32-thread cap and excludes all kLibrary workers");
+  }
+}
+
+void test_live_tid_retry_on_transient_exit() {
+  // On create: a transient exited TID causes EINVAL, live refresh drops it and succeeds without shrinking.
+  {
+    Fake fake;
+    g = &fake;
+    fake.cap = 5;
+    fake.refuse_tid = 999;
+    fake.drop_refused_tid_on_next_scan = true;
+    fake.threads = {101, 102, 103, 104, 105, 106, 107, 108, 109, 999};
+    FrameHint hint(seam_say, test_seams(), &fake);
+    second(hint);
+    check(fake.asked == std::vector<size_t>({10, 9}),
+          "transient exited TID triggers one live-TID refresh and retries without shrinking");
+    check(fake.made.size() == 2 &&
+              fake.made[1] == std::vector<int32_t>({101, 102, 103, 104, 105, 106, 107, 108, 109}),
+          "retried session keeps all nine live threads");
+    check(logged("was refused") == 0, "recovered transient-TID refusal is not logged as a refusal");
+  }
+  // On setThreads: same recovery without shrinking an existing session.
+  {
+    Fake fake;
+    g = &fake;
+    fake.cap = 5;
+    fake.threads = {101, 102, 103, 104, 105, 106};
+    FrameHint hint(seam_say, test_seams(), &fake);
+    second(hint);
+    fake.refuse_tid = 888;
+    fake.drop_refused_tid_on_next_scan = true;
+    fake.threads = {101, 102, 103, 104, 105, 106, 107, 888};
+    second(hint);
+    second(hint);
+    check(fake.sets == 2 &&
+              fake.set_to.back() == std::vector<int32_t>({101, 102, 103, 104, 105, 106, 107}),
+          "setThreads failure from a transient exited TID recovers via live-TID retry without shrinking");
+  }
+}
+
+void test_concurrent_rename_during_adpf_selection() {
+  static int calls = 0;
+  calls = 0;
+  Fake fake;
+  g = &fake;
+  // 33 threads initially qualify (> kMaxSessionThreads = 32), triggering preferred() ranking.
+  // If thread_kind were called twice, threads 1001..1005 would flip to kLibrary on the second pass
+  // and shrink ranked below 32. Single-pass classification keeps 32 valid entries.
+  for (int i = 0; i < 33; ++i) fake.threads.push_back(1000 + i);
+  auto seams = test_seams();
+  seams.thread_kind = [](int32_t tid) {
+    ++calls;
+    if (calls > 33 && tid >= 1001 && tid <= 1005) return FrameHint::ThreadKind::kLibrary;
+    return FrameHint::ThreadKind::kHost;
+  };
+  FrameHint hint(seam_say, seams, &fake);
+  second(hint);
+  check(calls == 33, "thread_kind is queried once per thread per scan");
+  check(fake.asked.size() == 1 && fake.asked[0] == 32 && fake.made[0].size() == 32,
+        "ADPF session count matches ranked threads with no out-of-bounds read");
+}
+
 }  // namespace
 
 int main() {
   test_frame_policy();
   test_timeout_samples();
   test_thread_cap();
+  test_placement_snapshot();
   test_cap_after_refusal();
   test_refused_then_smaller();
   test_no_retry_while_threads_stand();
@@ -451,8 +650,12 @@ int main() {
   test_recreate_without_set_threads();
   test_frame_threads_prioritized();
   test_workload_increase_on_idle_resume();
+  test_sparse_resume();
   test_vgpu_threads_above_host_and_workers();
   test_decoder_name();
+  test_library_threads_excluded_at_all_counts();
+  test_live_tid_retry_on_transient_exit();
+  test_concurrent_rename_during_adpf_selection();
   if (failures) {
     fprintf(stderr, "%d failed\n", failures);
     return 1;

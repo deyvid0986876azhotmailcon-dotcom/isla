@@ -682,10 +682,15 @@ var macCoreAgents = map[string]bool{
 	"com.apple.CoreAuthentication.agent":                   true,
 	"com.apple.wallpaper":                                  true,
 	"com.apple.wallpaper.agent":                            true,
+	// WidgetKit's timeline daemon. Without it, desktop widgets have no entry to draw and
+	// stay blank white cards. Keep its original event triggers as well.
+	"com.apple.chronod": true,
 }
 
 // Cloud, Siri/AI, and hardware-only agents that consume gigabytes of RAM or
 // crash-loop in the guest even when poked on demand.
+// com.apple.chronod is deliberately absent: it is required by WidgetKit and lives in
+// macCoreAgents above.
 var macDisabledAgents = map[string]bool{
 	"dev.idroid.macos.desktop":                               true,
 	"com.apple.Siri":                                         true,
@@ -718,7 +723,6 @@ var macDisabledAgents = map[string]bool{
 	"com.apple.AppSSOAgent":                                  true,
 	"com.apple.CoreLocationAgent":                            true,
 	"com.apple.AirPlayUIAgent":                               true,
-	"com.apple.chronod":                                      true,
 	"com.apple.rapportd":                                     true,
 	"com.apple.audioaccessoryd":                              true,
 	"com.apple.routined":                                     true,
@@ -785,7 +789,7 @@ func macJobProgram(job map[string]any) string {
 	return ""
 }
 
-const macLaunchdPruneVersion = "mac-6\n"
+const macLaunchdPruneVersion = "mac-7\n"
 
 // applyMacLaunchdPruning prunes System launchd jobs, removes legacy desktop backdrop
 // helper artifacts on upgrade, and writes the prune version stamp only once all writes succeed.

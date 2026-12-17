@@ -18,21 +18,43 @@ final class PanelOutbox {
     static final int TIME_SIZE = 20;
     static final int MAX_SENSOR_BACKLOG = 8;
 
-    static final class Event {
+    private static final int MAX_SPARE_TOUCHES = 32;
+
+    private static final class Event {
         final boolean hasTime;
-        final long nanos;
+        long nanos;
         final byte[] payload;
+        final ByteBuffer touch;
 
         Event(boolean hasTime, long nanos, byte[] payload) {
             this.hasTime = hasTime;
             this.nanos = nanos;
             this.payload = payload;
+            touch = null;
+        }
+
+        Event() {
+            hasTime = true;
+            touch = ByteBuffer.allocate(20).order(ByteOrder.LITTLE_ENDIAN);
+            payload = touch.array();
         }
     }
 
     private final ArrayDeque<Event> inputQueue = new ArrayDeque<>();
     private final ArrayDeque<Event> sensorQueue = new ArrayDeque<>();
+    private final ArrayDeque<Event> spareTouches = new ArrayDeque<>();
+    private final ByteBuffer time = ByteBuffer.allocate(TIME_SIZE).order(ByteOrder.LITTLE_ENDIAN).putInt(TIME);
     private long sentTime;
+
+    // PanelLink holds queueLock for both enqueue and drain. Only reuse a touch
+    // after its bytes have been copied to the writer's independent batch.
+    void enqueueTouch(long nanos, int magic, int finger, int phase, float x, float y) {
+        Event event = spareTouches.pollFirst();
+        if (event == null) event = new Event();
+        event.nanos = nanos;
+        event.touch.putInt(0, magic).putInt(4, finger).putInt(8, phase).putFloat(12, x).putFloat(16, y);
+        inputQueue.addLast(event);
+    }
 
     void enqueueInput(boolean hasTime, long nanos, byte[] payload) {
         inputQueue.addLast(new Event(hasTime, nanos, payload));
@@ -73,13 +95,14 @@ final class PanelOutbox {
             }
             q.pollFirst();
             if (emitTime) {
-                ByteBuffer.wrap(batch, len, TIME_SIZE).order(ByteOrder.LITTLE_ENDIAN)
-                        .putInt(TIME).putLong(next.nanos).putLong(0);
+                time.putLong(4, next.nanos);
+                System.arraycopy(time.array(), 0, batch, len, TIME_SIZE);
                 len += TIME_SIZE;
                 sentTime = next.nanos;
             }
             System.arraycopy(next.payload, 0, batch, len, next.payload.length);
             len += next.payload.length;
+            if (next.touch != null && spareTouches.size() < MAX_SPARE_TOUCHES) spareTouches.addFirst(next);
         }
         return len;
     }

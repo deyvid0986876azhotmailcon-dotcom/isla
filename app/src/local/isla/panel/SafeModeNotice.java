@@ -4,7 +4,6 @@ package local.isla.panel;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -23,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * Watches for /private/var/idroid/safe-mode.txt written by ikernel when SpringBoard
  * falls back to safe mode after consecutive tweak-injected startup crashes, and surfaces
- * both an Android notification and an in-app AlertDialog identifying the culprit tweak .dylib.
+ * both an Android notification and an in-app Dialogs.Modal identifying the culprit tweak .dylib.
  */
 final class SafeModeNotice {
     static final String NAME = "safe-mode.txt";
@@ -80,7 +79,7 @@ final class SafeModeNotice {
         postNotification(app, title, message);
         activity.runOnUiThread(() -> {
             if (activity.isFinishing() || activity.isDestroyed()) return;
-            new AlertDialog.Builder(activity)
+            Dialogs.builder(activity)
                     .setTitle(title)
                     .setMessage(message)
                     .setPositiveButton(android.R.string.ok, null)

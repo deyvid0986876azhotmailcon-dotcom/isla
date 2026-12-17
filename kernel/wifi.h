@@ -7,6 +7,7 @@
 // wifid, configd, and SpringBoard observe the same state.
 #pragma once
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 
@@ -93,6 +94,7 @@ void set_client_connected(bool connected);
 
 // Waits briefly for the host's first Wi-Fi report after the listener starts.
 bool wait_for_report();
+bool wait_for_report_until(std::chrono::steady_clock::time_point deadline);
 
 // Updates the shared Wi-Fi state and emits Darwin kernel events on transitions.
 void report(const Report& r);

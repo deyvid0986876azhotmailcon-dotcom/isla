@@ -41,6 +41,7 @@ struct Fake {
   int scans = 0;
   std::vector<std::pair<int32_t, int>> nices;               // each set_nice's thread and value
   std::vector<std::pair<int32_t, std::vector<int>>> pins;    // each set_cpus' thread and CPUs
+  std::unordered_map<int32_t, std::vector<int>> affinities;  // current simulated affinity per tid
   std::vector<std::string> log;
 };
 
@@ -66,6 +67,13 @@ int seam_set_cpus(int32_t tid, const std::vector<int>& cpus) {
     errno = EINVAL;
     return -1;
   }
+  g->affinities[tid] = cpus;
+  return 0;
+}
+int seam_get_cpus(int32_t tid, std::vector<int>* cpus) {
+  auto it = g->affinities.find(tid);
+  if (it == g->affinities.end()) return -1;
+  *cpus = it->second;
   return 0;
 }
 std::chrono::steady_clock::time_point seam_now() { return g->now; }
@@ -86,6 +94,7 @@ GpuPerf::Seams test_seams() {
   seams.threads = seam_threads;
   seams.set_nice = seam_set_nice;
   seams.set_cpus = seam_set_cpus;
+  seams.get_cpus = seam_get_cpus;
   seams.now = seam_now;
   return seams;
 }
@@ -152,13 +161,14 @@ void test_online_cpus() {
   g = &fake;
   fake.policies = sm8735();
   // related_cpus names the cluster, not what is online now: 6 and 7 of the slow cluster are
-  // offline, and the E cluster's policy keeps nothing that may run.
+  // excluded by Android's cpuset. Efficiency clusters are classified against the full hardware
+  // policies first, so all six performance cores stay in the P set.
   fake.allowed = {0, 1, 2, 3, 4, 5};
   GpuPlan plan = gpu_plan(fake.policies, fake.allowed);
-  check(plan.has_p_cores && joined(plan.cpus) == "0,1,2,3",
-        "with the 2.02 GHz cluster offline, the 2.8 GHz one is the slowest that may run");
-  check(plan.why == "the P set is 4 of the 6 CPUs that may run (2800 to 3210 MHz)",
-        "and the 3.0 and 3.21 GHz clusters are the four P cores");
+  check(plan.has_p_cores && joined(plan.cpus) == "0,1,2,3,4,5",
+        "with the 2.02 GHz cluster excluded, full-topology classification keeps all six P cores");
+  check(plan.why == "the P set is 6 of the 6 CPUs that may run (2035 to 3210 MHz)",
+        "and reports the hardware frequency span");
   fake.allowed = {0, 1, 2, 3, 4, 5, 6};
   plan = gpu_plan(fake.policies, fake.allowed);
   check(plan.has_p_cores && joined(plan.cpus) == "0,1,2,3,4,5",
@@ -277,6 +287,90 @@ void test_placement_scan() {
   perf.apply_placement();
   check(fake.nices.size() == 7 && fake.nices.back().first == 101,
         "a tid that left and came back is placed again");
+}
+
+void test_late_frame_workers() {
+  using namespace std::chrono;
+  Fake fake;
+  g = &fake;
+  fake.now += seconds(1);
+  fake.policies = sm8735();
+  fake.allowed = {0, 1, 2, 3, 4, 5, 6, 7};
+  fake.threads = {{101, "m2v-submit"}};
+  GpuPerf perf(seam_say, test_seams());
+  perf.apply_placement();
+  fake.threads.push_back({102, "rvg-ring0-1"});
+  fake.threads.push_back({103, "rvg-lane-0x1000"});
+  fake.threads.push_back({104, "rvg-compile-1"});
+
+  int requests = 0;
+  for (int i = 0; i < 30; ++i) {
+    fake.now += milliseconds(100);
+    if (perf.refresh_due(3000000)) ++requests;
+  }
+  check(requests == 0, "cheap 10 Hz pictures leave placement asleep");
+  fake.now += milliseconds(100);
+  check(!perf.refresh_due(50000000), "half the interval still counts as a sparse update");
+  fake.now += milliseconds(100);
+  check(!perf.refresh_due(0), "a slow picture with no measured work does not request a scan");
+  fake.now += milliseconds(100);
+  check(!perf.refresh_due(1000000000), "a stalled guest does not request a scan");
+  fake.now += milliseconds(16);
+  check(perf.refresh_due(0), "fast pictures request a scan even without swap timing");
+  check(fake.scans == 1, "the present thread does not scan");
+  perf.apply_placement();
+  check(fake.scans == 2 && fake.nices.size() == 3 && fake.pins.size() == 3 &&
+            fake.nices[1] == std::make_pair(102, -8) && fake.nices[2] == std::make_pair(103, -8),
+        "late ring and lane workers get render priority, the compiler keeps its own");
+
+  fake.threads[1] = {105, "rvg-ring0-0"};
+  requests = 0;
+  for (int i = 0; i < 60; ++i) {
+    fake.now += milliseconds(8);
+    if (perf.refresh_due(4000000)) ++requests;
+  }
+  check(requests == 0, "a burst of draws coalesces into one request");
+  fake.now += milliseconds(20);
+  check(perf.refresh_due(4000000), "a sustained animation checks again after half a second");
+  perf.apply_placement();
+  check(fake.nices.size() == 4 && fake.nices.back().first == 105,
+        "the replacement worker is placed once");
+}
+
+void test_slow_frame_workers() {
+  using namespace std::chrono;
+  Fake fake;
+  g = &fake;
+  fake.now += seconds(1);
+  fake.policies = sm8735();
+  fake.allowed = {0, 1, 2, 3, 4, 5, 6, 7};
+  fake.threads = {{101, "rvg-lane-0"}};
+  GpuPerf perf(seam_say, test_seams());
+  perf.apply_placement();
+  check(!perf.refresh_due(60000000), "a single expensive picture does not start a scan");
+  // Replace a worker without a QueueCreate. Even the fastest frame here takes over 50 ms.
+  for (int fps : {10, 15}) {
+    fake.threads[0].tid++;
+    const auto start = fake.now;
+    int requests = 0;
+    for (int i = 1; i <= 2 * fps; ++i) {
+      fake.now = start + nanoseconds(1000000000LL * i / fps);
+      if (perf.refresh_due(60000000)) {
+        ++requests;
+        check(i == 2 * fps, "slow rendering waits two seconds between scans");
+      }
+    }
+    check(requests == 1, "a sustained slow animation requests a background scan");
+    if (requests) perf.apply_placement();
+    check(!fake.nices.empty() && !fake.pins.empty() &&
+              fake.nices.back() == std::make_pair(fake.threads[0].tid, -8) &&
+              fake.pins.back().first == fake.threads[0].tid,
+          "the listener places the replacement lane during slow rendering");
+  }
+  fake.now += milliseconds(450);
+  check(!perf.refresh_due(3000000), "a sparse update does not wake the listener");
+  fake.now += milliseconds(50);
+  check(perf.refresh_due(3000000), "fast rendering resumes the 500 ms scan cadence immediately");
 }
 
 // A startup scan can run before the service thread has its name, so the scan skips it. Its own
@@ -471,6 +565,10 @@ std::vector<GpuPolicy> exynos2400e() {
   return {{1959000, {0, 1, 2, 3}}, {2592000, {4, 5, 6}}, {2900000, {7, 8}}, {3110000, {9}}};
 }
 
+std::vector<GpuPolicy> exynos2500() {
+  return {{1800000, {0, 1}}, {2360000, {2, 3, 4, 5, 6}}, {2740000, {7, 8}}, {3300000, {9}}};
+}
+
 void test_exynos2400_plan() {
   Fake fake;
   g = &fake;
@@ -485,6 +583,102 @@ void test_exynos2400_plan() {
   check(plan.has_p_cores && plan.max_khz == 3110000,
         "Exynos 2400e's four clusters are a heterogeneous CPU with a 3.110 GHz prime");
   check(joined(plan.cpus) == "4,5,6,7,8,9", "Exynos 2400e P set is the same six CPUs");
+
+  // When Android excludes the four 1.959 GHz efficiency cores (0-3), full-topology classification
+  // keeps all six performance cores (4-9) instead of dropping 2.592 GHz and disabling pinning.
+  fake.allowed = {4, 5, 6, 7, 8, 9};
+  plan = gpu_plan(fake.policies, fake.allowed);
+  check(plan.has_p_cores && joined(plan.cpus) == "4,5,6,7,8,9",
+        "Exynos 2400e keeps its six P cores when Android excludes efficiency cores 0-3");
+  check(plan.why == "the P set is 6 of the 6 CPUs that may run (1959 to 3110 MHz)",
+        "and preserves the full hardware frequency range");
+
+  // Narrowed to fewer than four P cores disables pinning temporarily.
+  fake.allowed = {7, 8, 9};
+  plan = gpu_plan(fake.policies, fake.allowed);
+  check(!plan.has_p_cores, "fewer than four allowed P cores disables pinning");
+
+  // Exynos 2500 10-core layout (2E + 5M + 2B + 1X) keeps its 8 P cores with or without E cores.
+  fake.policies = exynos2500();
+  fake.allowed = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+  plan = gpu_plan(fake.policies, fake.allowed);
+  check(plan.has_p_cores && joined(plan.cpus) == "2,3,4,5,6,7,8,9",
+        "Exynos 2500 P set is the eight CPUs above 1.800 GHz");
+  fake.allowed = {2, 3, 4, 5, 6, 7, 8, 9};
+  plan = gpu_plan(fake.policies, fake.allowed);
+  check(plan.has_p_cores && joined(plan.cpus) == "2,3,4,5,6,7,8,9",
+        "Exynos 2500 keeps all eight P cores when E cores 0-1 are excluded");
+}
+
+void test_dynamic_replan_and_cpuset_reset() {
+  Fake fake;
+  g = &fake;
+  fake.policies = exynos2400e();
+  // Start caged in background cpuset (E cores only): no P cores at startup.
+  fake.allowed = {0, 1, 2, 3};
+  fake.threads = {{101, "reims-vgpu.wind"}, {102, "gpu-client-0"}};
+  GpuPerf perf(seam_say, test_seams());
+  perf.init();
+  check(!perf.has_p_cores(), "background cpuset at startup has no P cores");
+  fake.now = std::chrono::steady_clock::time_point(std::chrono::seconds(10));
+  perf.apply_placement();
+  check(fake.nices.size() == 2 && fake.pins.empty(),
+        "frame threads still get render priority without pinning in background cpuset");
+
+  // Foreground resume narrows cpuset to P cores 4-9 within 500 ms: replans immediately and pins.
+  fake.allowed = {4, 5, 6, 7, 8, 9};
+  fake.now += std::chrono::milliseconds(100);
+  perf.apply_placement();
+  check(perf.has_p_cores() && joined(perf.p_cpus()) == "4,5,6,7,8,9",
+        "dynamic replan enables P-core placement on foreground resume");
+  check(fake.pins.size() == 2 && joined(fake.pins[0].second) == "4,5,6,7,8,9" &&
+            joined(fake.pins[1].second) == "4,5,6,7,8,9",
+        "cleared boosted_ state re-pins all frame threads onto 4-9");
+
+  // Unobserved background-to-foreground round trip between scans: allowed stays 4-9, but the
+  // kernel reset thread 101's affinity mask to all 10 cores.
+  fake.affinities[101] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+  fake.now += std::chrono::milliseconds(500);
+  perf.apply_placement();
+  check(fake.pins.size() == 3 && fake.pins.back().first == 101 &&
+            joined(fake.pins.back().second) == "4,5,6,7,8,9",
+        "affinity drift after a cpuset reset re-pins the drifted thread without touching intact ones");
+}
+
+void test_deferred_scan_after_throttle() {
+  Fake fake;
+  g = &fake;
+  fake.policies = exynos2400e();
+  fake.allowed = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+  fake.threads = {{101, "reims-vgpu.wind"}};
+  GpuPerf perf(seam_say, test_seams());
+  perf.init();
+  fake.now = std::chrono::steady_clock::time_point(std::chrono::seconds(20));
+  perf.apply_placement();
+  check(fake.scans == 1 && !perf.has_pending_scan(),
+        "initial scan completes with no pending scan");
+
+  // Burst thread arrives within 500 ms cooldown: scan is throttled and marks pending_scan_.
+  fake.threads.push_back({102, "gpu-client-0"});
+  fake.now += std::chrono::milliseconds(100);
+  perf.apply_placement();
+  check(fake.scans == 1 && perf.has_pending_scan(),
+        "throttled apply_placement records a pending scan");
+  fake.now += std::chrono::milliseconds(399);
+  perf.apply_placement();
+  check(fake.scans == 1 && perf.has_pending_scan(),
+        "pending scan stays set until 500 ms cooldown elapses");
+
+  check(!perf.refresh_due(0), "an idle present before the deadline leaves the scan pending");
+  // Next eligible trigger completes the deferred scan and places the new thread.
+  fake.now += std::chrono::milliseconds(100);
+  check(perf.refresh_due(0), "even a sparse present picks up a deferred scan after cooldown");
+  perf.apply_placement();
+  check(fake.scans == 2 && !perf.has_pending_scan(),
+        "deferred scan completes after 500 ms and clears pending flag");
+  check(fake.pins.size() == 2 && fake.pins.back().first == 102 &&
+            joined(fake.pins.back().second) == "4,5,6,7,8,9",
+        "burst thread is pinned once the deferred scan runs");
 }
 
 }  // namespace
@@ -498,6 +692,8 @@ int main() {
   test_log_once();
   test_boost_tid();
   test_placement_scan();
+  test_late_frame_workers();
+  test_slow_frame_workers();
   test_service_thread_placement_after_rename();
   test_refusal_log();
   test_refusal_budgets();
@@ -505,6 +701,8 @@ int main() {
   test_no_plan_no_scan();
   test_frame_thread_names();
   test_exynos2400_plan();
+  test_dynamic_replan_and_cpuset_reset();
+  test_deferred_scan_after_throttle();
   printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
   return failures != 0;
 }

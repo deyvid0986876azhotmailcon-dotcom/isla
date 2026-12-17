@@ -5,6 +5,7 @@
 // started from (XNU ties it to that vnode), and a process started from the path afterwards
 // gets the new file's. Two copies of this program, told apart by their signing identifier,
 // play the old and the new build.
+#include <errno.h>
 #include <fcntl.h>
 #include <mach-o/dyld.h>
 #include <spawn.h>
@@ -18,6 +19,8 @@
 
 extern char** environ;
 int csops(pid_t pid, unsigned int ops, void* useraddr, size_t usersize);
+#define CS_OPS_CDHASH 5
+#define CS_OPS_BLOB 10
 #define CS_OPS_IDENTITY 11
 
 static int failures;
@@ -141,6 +144,60 @@ int main(int argc, char** argv) {
   check(new1 > 0, "a process of the new build runs");
   check(has_identity(new1, new_id), "it has the new signature");
   check(has_identity(old2, old_id), "the old ones keep theirs beside it");
+
+  // Deferred CDHash and SuperBlob reads under descriptor exhaustion (EMFILE):
+  // self queries borrow the process's own validated executable descriptor and succeed;
+  // remote queries fail with EMFILE (never returning an all-zero CDHash or ENOENT) and
+  // succeed once a descriptor slot is freed.
+  {
+    uint8_t want_self[20] = {0}, want_old1[20] = {0};
+    check(csops(0, CS_OPS_CDHASH, want_self, sizeof want_self) == 0, "parent self CDHash");
+    check(csops(old1, CS_OPS_CDHASH, want_old1, sizeof want_old1) == 0, "parent old1 CDHash");
+    pid_t emfile_child = fork();
+    check(emfile_child >= 0, "fork EMFILE deferred-csops child");
+    if (emfile_child == 0) {
+      // Populate cache entries via IDENTITY first so CDHash remains pending (lazy).
+      uint8_t idbuf[300] = {0};
+      if (csops(0, CS_OPS_IDENTITY, idbuf, sizeof idbuf) != 0) _exit(10);
+      if (csops(old1, CS_OPS_IDENTITY, idbuf, sizeof idbuf) != 0) _exit(11);
+      // Exhaust host descriptor slots until EMFILE.
+      int prev_dup = -1, last_dup = -1;
+      for (;;) {
+        int d = dup(0);
+        if (d < 0) {
+          if (errno != EMFILE) _exit(12);
+          break;
+        }
+        prev_dup = last_dup;
+        last_dup = d;
+      }
+      // Self CDHash and BLOB must succeed by borrowing the process's own image fd.
+      uint8_t got[20] = {0};
+      if (csops(0, CS_OPS_CDHASH, got, sizeof got) != 0 || memcmp(got, want_self, 20) != 0)
+        _exit(13);
+      uint8_t blob_hdr[8] = {0};
+      if (csops(0, CS_OPS_BLOB, blob_hdr, sizeof blob_hdr) != -1 || errno != ERANGE) _exit(14);
+      uint32_t blen = be32(blob_hdr + 4);
+      uint8_t* blob = malloc(blen);
+      if (!blob || csops(0, CS_OPS_BLOB, blob, blen) != 0 || be32(blob) != 0xfade0cc0) _exit(15);
+      free(blob);
+      // Remote CDHash and BLOB must fail with EMFILE (not 0 + all-zeroes, not ENOENT).
+      errno = 0;
+      if (csops(old1, CS_OPS_CDHASH, got, sizeof got) != -1 || errno != EMFILE) _exit(16);
+      errno = 0;
+      uint8_t rblob[65536];
+      if (csops(old1, CS_OPS_BLOB, rblob, sizeof rblob) != -1 || errno != EMFILE) _exit(17);
+      // Free two slots (pidfd_open + pidfd_getfd) and verify pending remote CDHash succeeds.
+      if (prev_dup >= 0) close(prev_dup);
+      if (last_dup >= 0) close(last_dup);
+      if (csops(old1, CS_OPS_CDHASH, got, sizeof got) != 0 || memcmp(got, want_old1, 20) != 0)
+        _exit(18);
+      _exit(0);
+    }
+    int st = 0;
+    check(waitpid(emfile_child, &st, 0) == emfile_child && WIFEXITED(st) && WEXITSTATUS(st) == 0,
+          "deferred CDHash/BLOB under EMFILE succeeds for self and propagates error for remote");
+  }
 
   close(hold1);
   close(hold2);

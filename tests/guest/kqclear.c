@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <sys/event.h>
 #include <sys/socket.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 struct race {
@@ -24,6 +25,23 @@ static void *replace_fd(void *arg) {
   }
   if (r->use_dup3) assert(dup3(r->replacement, r->fd, O_CLOEXEC) == r->fd);
   else assert(dup2(r->replacement, r->fd) == r->fd);
+  return NULL;
+}
+
+struct edge_fork_race {
+  int kq, fd;
+  atomic_int stop;
+};
+
+static void *churn_edge_watch(void *arg) {
+  struct edge_fork_race *r = arg;
+  struct kevent add, del;
+  EV_SET(&add, r->fd, EVFILT_READ, EV_ADD | EV_CLEAR, 0, 0, NULL);
+  EV_SET(&del, r->fd, EVFILT_READ, EV_DELETE, 0, 0, NULL);
+  while (!atomic_load_explicit(&r->stop, memory_order_acquire)) {
+    assert(kevent(r->kq, &add, 1, NULL, 0, NULL) == 0);
+    assert(kevent(r->kq, &del, 1, NULL, 0, NULL) == 0);
+  }
   return NULL;
 }
 
@@ -46,12 +64,25 @@ int main(void) {
     assert(read(s[0], &c, 1) == 1);
   }
   // Replace the read watch's private duplicate. The watch must keep working,
-  // and closing the queue must leave the guest's replacement alone.
+  // and neither fork() nor closing the queue may close the guest's replacement.
   assert(dup2(s[1], 901) == 901);
   assert(write(s[1], "y", 1) == 1);
   assert(kevent(q, NULL, 0, &event, 1, &wait) == 1);
   assert(!(event.flags & EV_ERROR) && event.ident == s[0] && event.filter == EVFILT_READ);
   assert(dup2(s[1], 900) == 900);
+  {
+    pid_t pid = fork();
+    assert(pid >= 0);
+    if (pid == 0) {
+      assert(fcntl(900, F_GETFD) >= 0);
+      assert(fcntl(901, F_GETFD) >= 0);
+      // The moved private duplicates above 901 must be closed in the child.
+      for (int fd = 902; fd < 932; ++fd) assert(fcntl(fd, F_GETFD) == -1 && errno == EBADF);
+      _exit(0);
+    }
+    int status = 0;
+    assert(waitpid(pid, &status, 0) == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+  }
   close(q);
   assert(fcntl(900, F_GETFD) >= 0);
   assert(fcntl(901, F_GETFD) >= 0);
@@ -125,6 +156,29 @@ int main(void) {
   EV_SET(&change, 2, EVFILT_TIMER, EV_ADD | EV_ONESHOT, 0, 20, NULL);
   assert(kevent(tq, &change, 1, &event, 1, &wait) == 1);
   assert(!(event.flags & EV_ERROR) && event.ident == 2);
+  // Concurrent edge-watch registration/removal and fork() must never leak a private
+  // edge duplicate (>= 900) into the child.
+  {
+    int cf_sp[2];
+    assert(socketpair(AF_UNIX, SOCK_STREAM, 0, cf_sp) == 0);
+    struct edge_fork_race fr = {.kq = tq, .fd = cf_sp[0]};
+    pthread_t th;
+    assert(pthread_create(&th, NULL, churn_edge_watch, &fr) == 0);
+    for (int round = 0; round < 32; ++round) {
+      pid_t pid = fork();
+      assert(pid >= 0);
+      if (pid == 0) {
+        for (int fd = 900; fd < 932; ++fd) assert(fcntl(fd, F_GETFD) == -1 && errno == EBADF);
+        _exit(0);
+      }
+      int status = 0;
+      assert(waitpid(pid, &status, 0) == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
+    atomic_store_explicit(&fr.stop, 1, memory_order_release);
+    pthread_join(th, NULL);
+    close(cf_sp[0]);
+    close(cf_sp[1]);
+  }
   close(tq);
 
   puts("done");

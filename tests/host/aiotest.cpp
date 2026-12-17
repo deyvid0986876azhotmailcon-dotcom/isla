@@ -597,6 +597,27 @@ int main() {
   reset();
   check(run(B_aio_error, ptr(&kcb)).err == d::EINVAL_, "reset() clears pending/done requests");
 
+  // 9. Fill the completion table, then punch a hole before the last live request.
+  static DarwinAiocb slots[257];
+  bool filled = true;
+  for (int i = 0; i <= 256; ++i) {
+    slots[i] = make_cb(fd, 0, rbuf, 1);
+    if (i < 256 && run(B_aio_read, ptr(&slots[i])).err) filled = false;
+  }
+  check(filled && run(B_aio_read, ptr(&slots[256])).err == d::EAGAIN_, "full AIO table refuses overflow");
+  check(run(B_aio_return, ptr(&slots[1])).v0 == 1 &&
+            run(B_aio_read, ptr(&slots[255])).err == d::EAGAIN_ &&
+            run(B_aio_read, ptr(&slots[256])).err == 0,
+        "reuse a hole without admitting a duplicate beyond it");
+  bool drained = true;
+  for (int i = 2; i < 256; ++i)
+    if (run(B_aio_return, ptr(&slots[i])).v0 != 1) drained = false;
+  uint64_t last[] = {ptr(&slots[256])};
+  check(drained && run(B_aio_suspend, ptr(last), 1, ptr(&zero)).err == 0 &&
+            run(B_aio_return, ptr(&slots[256])).v0 == 1 && run(B_aio_return, ptr(&slots[0])).v0 == 1 &&
+            run(B_aio_suspend, ptr(last), 1, ptr(&zero)).err == d::EINVAL_,
+        "trimming a sparse tail preserves other requests and eventually empties the table");
+
   close(fd);
   if (failures) return 1;
   puts("done");

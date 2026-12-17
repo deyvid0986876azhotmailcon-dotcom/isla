@@ -147,8 +147,21 @@ final class Gpu {
     /**
      * Starts the host and returns ikernel's options for a boot that draws with it; none
      * where there is no host to start. See attempts() for driver and compositor selection.
+     * `lighter`: the iPhone's picture where the CPU draws it (Probe.cpuRendering), the one a
+     * host for the wallpapers alone is told of.
      */
-    static List<String> start(Context c, File home, PhoneDisplay display, boolean enableCamera) {
+    static List<String> start(Context c, File home, PhoneDisplay display, PhoneDisplay lighter, boolean enableCamera) {
+        return start(c, home, display, lighter, enableCamera, null);
+    }
+
+    /**
+     * Same as {@link #start(Context, File, PhoneDisplay, PhoneDisplay, boolean)}, running {@code beforeOptions}
+     * (if non-null) before selecting the panel mode when it comes from the guest identity file
+     * (iPad), and otherwise after gpu-host is listening and before inspecting root state
+     * (wallpaper cache and camera provider) so guest preparation can overlap Vulkan startup.
+     */
+    static List<String> start(Context c, File home, PhoneDisplay display, PhoneDisplay lighter,
+            boolean enableCamera, Runnable beforeOptions) {
         if (!supportsHost()) return Collections.emptyList();
         String libs = c.getApplicationInfo().nativeLibraryDir;
         File host = new File(libs, HOST);
@@ -168,23 +181,29 @@ final class Gpu {
             // Inspect the previous boot's log before clearing it (preferTurnip).
             List<Attempt> order = attempts(c, home, device);
             log.delete();
+            boolean prepDone = false;
+            if (beforeOptions != null && needsIdentityPanel(device, display)) {
+                beforeOptions.run();
+                prepDone = true;
+            }
+            boolean timedOut = false;
             for (Attempt a : order) {
                 // The frames go to this app's window through the relay the package carries for a
                 // host of another user (the development boot's): for this one it only connects.
                 // For debugging, a file gpu-host.args beside the root, one argument a line: the
-                // host's options in place of -v (--trace: a line for each command buffer), after
-                // the driver's, so that they can change them.
+                // host's options (-v, --trace: a line for each command buffer), after
+                // the driver's, so that they can change them. Production boots omit -v.
                 List<String> cmd = a.command(c, host);
-                List<String> flags = Kernel.lines(new File(home, "gpu-host.args"));
-                if (flags.isEmpty()) cmd.add("-v"); else cmd.addAll(flags);
+                cmd.addAll(hostFlags(home));
+                PhoneDisplay drawn = a.probe.cpuRendering() ? lighter : display;
                 // The pictures are the guest's panel (--mode): the app lays the panel out by
                 // them, and the identity says what the guest was told to draw. A watch's stay the
                 // iPhone's, as its case is sized from the watch's own (PanelView, WatchCase).
                 if (device == Device.MAC) {
                     int[] geom = Device.macPanelGeometry(c);
                     Collections.addAll(cmd, "--mode", geom[0] + "x" + geom[1]);
-                } else if (display != null) {
-                    Collections.addAll(cmd, "--mode", display.mode());
+                } else if (drawn != null) {
+                    Collections.addAll(cmd, "--mode", drawn.mode());
                 } else if (device != Device.WATCH) {
                     int[] panel = panel(home);
                     if (panel != null)
@@ -197,7 +216,11 @@ final class Gpu {
                 // It listens once it has its device: a moment where there is one.
                 if (listens(p, log, from, SOCKET)) {
                     Log.i(TAG, "the GPU's host is up (" + a.name() + ", " + a.probe + ")");
-                    remember(c, home, a.driver);
+                    remember(c, home, a, !timedOut);
+                    if (beforeOptions != null && !prepDone) {
+                        beforeOptions.run();
+                        prepDone = true;
+                    }
                     if (device == Device.PHONE || device == Device.PAD) {
                         try {
                             File root = new File(home, "root");
@@ -214,6 +237,7 @@ final class Gpu {
                     if (a.probe == Probe.APPS) Collections.addAll(o, "--gpu-not", "backboardd");
                     return o;
                 }
+                if (p.isAlive()) timedOut = true;
                 boolean ended = end(p);
                 Log.w(TAG, "the GPU's host did not start with " + a.name());
                 // One that has not ended may still hold the socket: no other is tried.
@@ -224,6 +248,10 @@ final class Gpu {
             Log.w(TAG, "no GPU's host: drawing on the CPU", e);
         }
         return Collections.emptyList();
+    }
+
+    static boolean needsIdentityPanel(Device device, PhoneDisplay display) {
+        return device != Device.MAC && device != Device.WATCH && display == null;
     }
 
     private static boolean hasCameraProvider(File home) {
@@ -274,15 +302,17 @@ final class Gpu {
         new File(dir, "tmp").mkdirs();
         log.delete();
         try {
+            boolean timedOut = false;
             for (Attempt a : attempts(c, home, Device.current(c))) {
                 List<String> cmd = a.command(c, host);
                 Collections.addAll(cmd, "-v", SOCKET + "-probe");
                 long from = log.length();
                 Process p = launch(cmd, dir, log, a.small);
                 boolean up = listens(p, log, from, SOCKET + "-probe");
+                if (!up && p.isAlive()) timedOut = true;
                 boolean ended = end(p);
                 if (up) {
-                    remember(c, home, a.driver);
+                    remember(c, home, a, !timedOut);
                     return a.probe;
                 }
                 if (!ended) break;
@@ -318,12 +348,19 @@ final class Gpu {
         String name() {
             return driver.label + (adapt ? " through the 1.3 adapter" : "");
         }
+
+        String mode() {
+            return adapt ? "adapt" : small ? "small" : "";
+        }
     }
 
     private static List<Attempt> attempts(Context c, File home, Device device) {
         boolean shim = new File(c.getApplicationInfo().nativeLibraryDir, SHIM).isFile();
         boolean appsOnly = device != Device.MAC && new File(home, "gpu-apps-only").exists();
-        return attempts(device, drivers(c, home), shim, appsOnly, cpuAllowed(c, home));
+        List<Attempt> order = attempts(device, drivers(c, home), shim, appsOnly, cpuAllowed(c, home));
+        if (home != null)
+            promoteRemembered(order, Kernel.lines(new File(home, DRIVER)), stamp(c));
+        return order;
     }
 
     /** Without the attempts that leave iOS drawn on the CPU (a host for the wallpapers alone), unless allowed. */
@@ -331,6 +368,20 @@ final class Gpu {
         List<Attempt> order = attempts(device, drivers, shim, appsOnly);
         if (!cpu) order.removeIf(a -> a.probe.cpuRendering());
         return order;
+    }
+
+    static void promoteRemembered(List<Attempt> order, List<String> record, String currentStamp) {
+        if (order.isEmpty() || record.size() < 3 || !currentStamp.equals(record.get(1))) return;
+        String savedDriver = record.get(0), savedMode = record.get(2);
+        if (savedMode.isEmpty() || !order.get(0).driver.id.equals(savedDriver)) return;
+        for (int i = 1; i < order.size(); i++) {
+            Attempt a = order.get(i);
+            if (a.driver.id.equals(savedDriver) && a.mode().equals(savedMode)) {
+                order.remove(i);
+                order.add(0, a);
+                return;
+            }
+        }
     }
 
     static List<Attempt> attempts(Device device, List<Driver> drivers, boolean shim, boolean appsOnly) {
@@ -393,7 +444,7 @@ final class Gpu {
             available.add(0, Driver.TURNIP);
         } else if (home != null) {
             List<String> saved = Kernel.lines(new File(home, DRIVER));
-            if (saved.size() == 2 && currentStamp.equals(saved.get(1))) {
+            if (saved.size() >= 2 && currentStamp.equals(saved.get(1))) {
                 for (Driver d : available) {
                     if (d.id.equals(saved.get(0))) {
                         available.remove(d);
@@ -406,6 +457,10 @@ final class Gpu {
         return available;
     }
 
+    static List<String> hostFlags(File home) {
+        return Kernel.lines(new File(home, "gpu-host.args"));
+    }
+
     static boolean preferTurnip(File home, String stamp, Device device) {
         return preferTurnip(home, stamp, device, prefersTurnipSoc());
     }
@@ -413,12 +468,13 @@ final class Gpu {
     static boolean preferTurnip(File home, String stamp, Device device, boolean preferSoc) {
         List<String> record = home != null ? Kernel.lines(new File(home, DRIVER))
                 : java.util.Collections.emptyList();
-        if (preferSoc && (record.size() != 2 || !stamp.equals(record.get(1)))) return true;
-        if (record.equals(java.util.Arrays.asList("turnip", stamp))) return true;
+        boolean stamped = record.size() >= 2 && stamp.equals(record.get(1));
+        if (preferSoc && !stamped) return true;
+        if (stamped && "turnip".equals(record.get(0))) return true;
         // The probe only creates a device. It can still be lost drawing the first
         // login frame. Check the previous boot's first 64 KiB before clearing it.
         return home != null && device == Device.MAC
-                && record.equals(java.util.Arrays.asList("system", stamp))
+                && stamped && "system".equals(record.get(0))
                 && says(new File(home, "gpu-host.log"), 0, "(rt-device-lost)");
     }
 
@@ -444,10 +500,15 @@ final class Gpu {
         return o;
     }
 
-    /** Records the driver that took the device, with this package's and this system's stamp. */
-    private static void remember(Context c, File home, Driver drv) {
+    static String formatRecord(Attempt a, String stamp, boolean persistMode) {
+        String mode = persistMode ? a.mode() : "";
+        return a.driver.id + "\n" + stamp + "\n" + (mode.isEmpty() ? "" : mode + "\n");
+    }
+
+    /** Records the attempt that took the device, with this package's and this system's stamp. */
+    private static void remember(Context c, File home, Attempt a, boolean persistMode) {
         if (home == null) return;
-        String record = drv.id + "\n" + stamp(c) + "\n";
+        String record = formatRecord(a, stamp(c), persistMode);
         try (OutputStream out = new FileOutputStream(new File(home, DRIVER))) {
             out.write(record.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -506,14 +567,7 @@ final class Gpu {
     private static boolean listens(Process p, File log, long from, String socket)
             throws InterruptedException {
         String ready = "gpu-host: listening on " + socket + "\n";
-        for (int i = 0; i < 150; i++) {
-            // Its line first, then whether it runs: a host that ends after the line is no.
-            boolean said = says(log, from, ready);
-            if (!p.isAlive()) return false;
-            if (said) return true;
-            Thread.sleep(100);
-        }
-        return false;
+        return BootWait.await(p, 15, () -> says(log, from, ready));
     }
 
     /**
@@ -675,23 +729,34 @@ final class Gpu {
         return allowed;
     }
 
-    /** Clear compiled pipeline/shader caches when the APK, GPU binaries, or OS fingerprint changes. */
+    /** An APK reinstall can change all the timestamps without changing any GPU code. */
     private static void invalidateStaleCache(Context c, File dir, File host, File bundleDst) {
         File bundleBin = new File(bundleDst, "reims-graphics");
         if (!bundleBin.exists()) bundleBin = new File(bundleDst, "Contents/MacOS/reims-graphics");
         File apk = new File(c.getApplicationInfo().sourceDir);
-        String fp = apk.length() + ":" + apk.lastModified()
+        String fp = "v2|" + apk.getPath() + "|" + apk.length() + ":" + apk.lastModified()
                 + "|" + host.length() + ":" + host.lastModified()
                 + "|" + bundleBin.length() + ":" + bundleBin.lastModified()
                 + "|" + Build.FINGERPRINT;
         File marker = new File(dir, ".cache-version");
         List<String> prev = Kernel.lines(marker);
-        if (!prev.isEmpty() && fp.equals(prev.get(0).trim())) return;
-        File cacheDir = new File(dir, ".cache");
-        deleteTree(new File(cacheDir, "reims-vgpu-rt"));
-        deleteTree(new File(cacheDir, "mesa"));
+        if (prev.size() == 2 && fp.equals(prev.get(0))) return;
+        String key = null;
+        try {
+            key = GpuCacheKey.content(host, bundleBin, Build.FINGERPRINT);
+        } catch (IOException e) {
+            Log.w(TAG, "cannot verify GPU cache compatibility", e);
+        }
+        if (key == null || prev.size() != 2 || !key.equals(prev.get(1))) {
+            marker.delete();
+            File cacheDir = new File(dir, ".cache");
+            File rt = new File(cacheDir, "reims-vgpu-rt"), mesa = new File(cacheDir, "mesa");
+            deleteTree(rt);
+            deleteTree(mesa);
+            if (key == null || rt.exists() || mesa.exists()) return;
+        }
         try (FileOutputStream out = new FileOutputStream(marker)) {
-            out.write((fp + "\n").getBytes(StandardCharsets.UTF_8));
+            out.write((fp + "\n" + key + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             Log.w(TAG, "cannot write gpu cache version marker", e);
         }

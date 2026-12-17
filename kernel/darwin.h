@@ -4,6 +4,7 @@
 #pragma once
 #include <cerrno>
 #include <cstdint>
+#include <time.h>
 
 namespace idroid::darwin {
 
@@ -43,6 +44,9 @@ inline constexpr int AT_FDCWD_ = -2;
 inline constexpr int AT_EACCESS_ = 0x10;
 inline constexpr int AT_SYMLINK_NOFOLLOW_ = 0x20;
 inline constexpr int AT_REMOVEDIR_ = 0x80;
+// Apple's rm sends this private flag for directories it may remove without
+// materialising their dataless contents (Darwin AT_REMOVEDIR_DATALESS).
+inline constexpr int AT_REMOVEDIR_DATALESS_ = 0x100;
 
 // struct stat64 (Darwin, 144 bytes).
 struct timespec_ { int64_t sec; int64_t nsec; };
@@ -71,6 +75,7 @@ static_assert(sizeof(stat64_) == 144);
 struct stat;
 namespace idroid::darwin {
 void stat_from_linux(const struct ::stat& in, stat64_* out);
+inline constexpr char kModeAttr[] = "user.idroid.mode";
 inline constexpr char kBlobLinks[] = "user.idroid.bloblinks";
 // Darwin's dev_t from Linux's: the major in the top 8 bits, the minor in the low 24.
 int32_t dev_from_linux(uint64_t dev);
@@ -97,6 +102,24 @@ int app_bundle_denies_rename(const char* from, const char* to, uint32_t euid, ui
 // BSD file flags (chflags/fchflags, e.g. UF_DATAVAULT), persisted in user.idroid.flags.
 int set_guest_flags(const char* host_path, int fd, uint32_t flags, bool follow = true);
 uint32_t get_guest_flags(const char* host_path, int fd, bool follow = true);
+// The creation time (setattrlist ATTR_CMN_CRTIME), persisted in user.idroid.crtime: Linux
+// keeps no settable birth time. Safari's SandboxBroker stamps a download bundle's creation
+// date and refuses to move the finished file out without it reading back (inferred from its
+// failures, -3005, which this ends; the buffer it reads was not logged). get reads through
+// fd where one is given (host_path, or else fd's name, decides only whether to look), and
+// returns false where none was recorded (callers fall back to the change time). follow
+// applies to host_path; an fd is read as the file it refers to. Neither looks at iOS's
+// immutable trees (set skips them) or the sealed macOS System volume (set: EROFS_). Only
+// regular files and directories keep one: Linux has no user.* xattrs on a symbolic link,
+// whose own XNU keeps (tests/abi/deviations.txt).
+int set_guest_crtime(const char* host_path, int fd, int64_t sec, int64_t nsec, bool follow = true);
+bool get_guest_crtime(const char* host_path, int fd, bool follow, int64_t* sec, int64_t* nsec);
+// XNU (APFS) moves the creation time back to a modification time set before it, by utimes,
+// futimes or setattrlist without ATTR_CMN_CRTIME (tests/abi/setattrlist.c); call after the
+// times were set. old_ctime is the change time from before the call: a file with no
+// creation time recorded reported that one, and keeps reporting it no later than its
+// modification time. Best effort: what cannot be recorded is left as it is.
+void lower_guest_crtime(const char* host_path, int fd, const struct ::timespec& old_ctime, bool follow = true);
 // True when running a macOS guest whose immutable System trees carry SF_RESTRICTED.
 extern bool g_macos_ssv;
 // True when a guest path, host path, or open fd targets the read-only sealed macOS System

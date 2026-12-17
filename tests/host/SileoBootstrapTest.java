@@ -15,9 +15,12 @@ import java.nio.file.Paths;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.zip.GZIPOutputStream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class SileoBootstrapTest {
     private static void check(boolean ok, String msg) {
@@ -72,9 +75,9 @@ public final class SileoBootstrapTest {
 
     private static final String LONG = "资源/" + String.join("", java.util.Collections.nCopies(40, "abc"));
 
-    private static byte[] buildSampleTarGz(String markerPayload) throws IOException {
+    private static byte[] buildSampleTar(String markerPayload) throws IOException {
         ByteArrayOutputStream raw = new ByteArrayOutputStream();
-        try (GZIPOutputStream gz = new GZIPOutputStream(raw)) {
+        try (OutputStream gz = raw) {
             writeTarEntry(gz, "bin/sh", 0755, (byte) '0', null, "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
             writeTarEntry(gz, "etc/readonly.conf", 0440, (byte) '0', null, "cfg=1\n".getBytes(StandardCharsets.UTF_8));
             writeTarEntry(gz, "etc/apt/sources.list.d/sileo.sources", 0644, (byte) '0', null,
@@ -99,12 +102,88 @@ public final class SileoBootstrapTest {
         return raw.toByteArray();
     }
 
-    private static void writeApk(File apk, byte[] jbTarGz) throws IOException {
-        try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(apk))) {
-            zos.putNextEntry(new ZipEntry(SileoBootstrap.ASSET_ENTRY));
-            zos.write(jbTarGz);
-            zos.closeEntry();
+    private static SileoBootstrap.Archive archive(byte[] tar) {
+        return () -> new ByteArrayInputStream(tar);
+    }
+
+    private static String sha256(byte[] data) throws Exception {
+        StringBuilder hex = new StringBuilder();
+        for (byte b : MessageDigest.getInstance("SHA-256").digest(data)) hex.append(String.format("%02x", b & 0xff));
+        return hex.toString();
+    }
+
+    /** The downloads are kept only as the files fwprep names, and are whole before `ready`. */
+    private static void download(Path tmp) throws Exception {
+        byte[] a = "bootstrap".getBytes(StandardCharsets.UTF_8), b = "package".getBytes(StandardCharsets.UTF_8);
+        List<SileoDownload.Item> items = SileoDownload.parse(
+                "a.tar.zst\t" + a.length + "\t" + sha256(a) + "\thttps://one.invalid/a\n"
+                + "b.deb\t" + b.length + "\t" + sha256(b) + "\thttps://two.invalid/b\n");
+        check(items.size() == 2 && items.get(1).url.equals("https://two.invalid/b"), "listing parsed");
+        for (String bad : new String[] {"", "x\t1\t" + sha256(a) + "\thttp://plain.invalid/x\n",
+                "../x\t1\t" + sha256(a) + "\thttps://one.invalid/x\n", "x\tmany\t" + sha256(a) + "\thttps://one.invalid/x\n"}) {
+            try {
+                SileoDownload.parse(bad);
+                throw new AssertionError("accepted listing: " + bad);
+            } catch (IOException expected) { }
         }
+
+        File dir = SileoDownload.dir(tmp.toFile());
+        AtomicBoolean cancelled = new AtomicBoolean();
+        long[] last = new long[2];
+        SileoDownload.Progress progress = (done, total) -> { last[0] = done; last[1] = total; };
+        check(SileoDownload.archive(new File("fwprep"), dir) == null, "no archive before a download");
+
+        // Another file under the same URL is not kept, and nothing is ready.
+        try {
+            SileoDownload.fetch(items, dir, url -> new ByteArrayInputStream(
+                    url.endsWith("/a") ? a : "PACKAGE".getBytes(StandardCharsets.UTF_8)), progress, cancelled);
+            throw new AssertionError("changed package accepted");
+        } catch (IOException expected) { }
+        check(new File(dir, "a.tar.zst").isFile(), "checked file kept");
+        check(!new File(dir, "b.deb").exists() && !new File(dir, "b.deb.part").exists(), "changed package discarded");
+        check(!SileoDownload.ready(dir), "not ready after a failed check");
+        for (byte[] wrongSize : new byte[][] {"pack".getBytes(StandardCharsets.UTF_8), "package+".getBytes(StandardCharsets.UTF_8)}) {
+            try {
+                SileoDownload.fetch(items, dir, url -> new ByteArrayInputStream(url.endsWith("/a") ? a : wrongSize),
+                        progress, cancelled);
+                throw new AssertionError("wrong size accepted");
+            } catch (IOException expected) { }
+        }
+
+        // What is already there and checked is not fetched again.
+        int[] opened = {0};
+        SileoDownload.fetch(items, dir, url -> {
+            opened[0]++;
+            check(url.endsWith("/b"), "only the missing file is fetched");
+            return new ByteArrayInputStream(b);
+        }, progress, cancelled);
+        check(opened[0] == 1 && SileoDownload.ready(dir), "ready after both are checked");
+        check(last[0] == a.length + b.length && last[1] == last[0], "progress reaches the total");
+        check(Arrays.equals(b, SileoBootstrap.readAll(new File(dir, "b.deb"))), "package stored");
+
+        // Downloads fwprep refused are fetched again from Settings, only the file that is wrong.
+        Files.write(new File(dir, "b.deb").toPath(), "changed".getBytes(StandardCharsets.UTF_8));
+        SileoDownload.reject(dir);
+        check(!SileoDownload.ready(dir) && SileoDownload.archive(new File("fwprep"), dir) == null,
+                "rejected downloads are not ready");
+        opened[0] = 0;
+        SileoDownload.fetch(items, dir, url -> {
+            opened[0]++;
+            check(url.endsWith("/b"), "only the changed file is fetched again");
+            return new ByteArrayInputStream(b);
+        }, progress, cancelled);
+        check(opened[0] == 1 && SileoDownload.ready(dir), "ready again after the retry");
+        check(Arrays.equals(b, SileoBootstrap.readAll(new File(dir, "b.deb"))), "changed package replaced");
+
+        cancelled.set(true);
+        check(new File(dir, "b.deb").delete(), "remove package");
+        try {
+            SileoDownload.fetch(items, dir, url -> new ByteArrayInputStream(b), progress, cancelled);
+            throw new AssertionError("cancelled download completed");
+        } catch (java.io.InterruptedIOException expected) { }
+        check(!SileoDownload.ready(dir), "not ready after a cancelled download");
+        SileoDownload.clear(dir);
+        check(!dir.exists(), "downloads removed");
     }
 
     private static void deleteTree(Path root) throws IOException {
@@ -118,14 +197,9 @@ public final class SileoBootstrapTest {
         Path tmp = Files.createTempDirectory("sileo-bootstrap-test");
         try {
             File root = tmp.resolve("root").toFile();
-            File apk1 = tmp.resolve("v1.apk").toFile();
-            File apk2 = tmp.resolve("v2.apk").toFile();
-            writeApk(apk1, buildSampleTarGz("v1"));
-            writeApk(apk2, buildSampleTarGz("v2-upgraded"));
-
-            File missing = tmp.resolve("missing.apk").toFile();
-            check(!SileoBootstrap.available(missing, root), "no archive");
-            check(SileoBootstrap.available(apk1, root), "archive available");
+            SileoBootstrap.Archive apk1 = archive(buildSampleTar("v1"));
+            SileoBootstrap.Archive apk2 = archive(buildSampleTar("v2-upgraded"));
+            download(tmp);
 
             // 1. Disabled by default: stock guest environment keeps zero /private/var/jb or /bin/sh.
             SileoBootstrap.installOrRefresh(apk1, root, false);
@@ -163,9 +237,26 @@ public final class SileoBootstrapTest {
             SileoBootstrap.installOrRefresh(apk1, root, true, recorder);
             check(new File(root, "private/var/jb/Applications/Sileo.app/Sileo").isFile(), "retried extraction");
 
+            // An archive fwprep did not write whole (close fails) leaves nothing installed.
+            File cut = tmp.resolve("cut/root").toFile();
+            try {
+                SileoBootstrap.installOrRefresh(() -> new FilterInputStream(new ByteArrayInputStream(buildSampleTar("cut"))) {
+                    @Override public void close() throws IOException {
+                        throw new IOException("fwprep failed");
+                    }
+                }, cut, true, recorder);
+                throw new AssertionError("expected the archive's failure");
+            } catch (IOException expected) {
+                if (!"fwprep failed".equals(expected.getMessage())) throw expected;
+            }
+            check(!SileoBootstrap.isInstalled(cut), "failed archive is not an installation");
+            SileoBootstrap.installOrRefresh(null, tmp.resolve("none/root").toFile(), true, recorder);
+            check(!tmp.resolve("none/root").toFile().exists(), "nothing downloaded, nothing installed");
+
             File jb = new File(root, "private/var/jb");
             check(SileoBootstrap.isInstalled(root), "bootstrap marked installed");
-            check(SileoBootstrap.available(missing, root), "existing install remains manageable");
+            SileoBootstrap.installOrRefresh(null, root, true, recorder);
+            check(SileoBootstrap.isInstalled(root), "existing install needs no archive");
             check(new File(jb, LONG).isFile(), "UTF-8 PAX path");
             check(LONG.equals(Files.readSymbolicLink(new File(jb, "alias").toPath()).toString()), "PAX linkpath");
             check(!new File(root, "private/var/escape.txt").exists(), "tar traversal blocked");
@@ -199,7 +290,7 @@ public final class SileoBootstrapTest {
                     StandardCharsets.UTF_8)), "unmanaged Sileo helper preserved on enabled boot");
 
             // 3. Upgrade preservation: remove Sileo.app, sileo.sources, and bundled-tool, update
-            //    idroid-pkgclient and APK archive, and verify removed items stay removed while
+            //    idroid-pkgclient and the archive, and verify removed items stay removed while
             //    managed shims (sbreload/ldrestart/launchctl/reboot) update to v2.
             deleteTree(new File(jb, "Applications/Sileo.app").toPath());
             check(new File(jb, "etc/apt/sources.list.d/sileo.sources").delete(), "delete repo");

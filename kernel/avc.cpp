@@ -9,6 +9,7 @@
 // On this arm64e cache CMBaseClassVersion is pointer-aligned. The emulator only
 // selects this implementation for the cache and registration in kernel/avc.h.
 #include "avc.h"
+#include "log.h"
 
 namespace idroid::avc {
 namespace {
@@ -526,7 +527,20 @@ int create(unsigned type, Ref allocator, Ref* out) { return create_decoder(type,
 int create_hevc(unsigned type, Ref allocator, Ref* out) { return create_decoder(type, allocator, out, true); }
 
 namespace {
-void register_mac_decoders() {
+void log_line(const char* msg, Size len) {
+#ifdef __aarch64__
+  register long x0 asm("x0") = kLogFd;
+  register long x1 asm("x1") = reinterpret_cast<long>(msg);
+  register long x2 asm("x2") = static_cast<long>(len);
+  register long x8 asm("x8") = 64;  // Linux aarch64 __NR_write
+  asm volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x8) : "memory");
+#else
+  (void)msg;
+  (void)len;
+#endif
+}
+
+bool register_rated_decoder(unsigned codec, Factory factory) {
   auto cfStr = symbol<Ref (*)(Ref, const char*, uint32_t)>("CFStringCreateWithCString");
   auto cfNum = symbol<Ref (*)(Ref, long, const void*)>("CFNumberCreate");
   auto cfDict = symbol<Ref (*)(Ref, Ref*, Ref*, long, Ref, Ref)>("CFDictionaryCreate");
@@ -534,7 +548,7 @@ void register_mac_decoders() {
   auto keyCb = symbol<Ref>("kCFTypeDictionaryKeyCallBacks");
   auto valCb = symbol<Ref>("kCFTypeDictionaryValueCallBacks");
   auto cfTrue = symbol<Ref*>("kCFBooleanTrue");
-  if (!cfStr || !cfNum || !cfDict || !cfRel || !keyCb || !valCb || !cfTrue || !*cfTrue) return;
+  if (!cfStr || !cfNum || !cfDict || !cfRel || !keyCb || !valCb || !cfTrue || !*cfTrue) return false;
 
   constexpr uint32_t kUtf8 = 0x08000100u;
   int32_t rating = 500;  // above AppleH264SW (200), VCPHEVC (default), and AppleVideoDecoder (400)
@@ -552,14 +566,35 @@ void register_mac_decoders() {
   if (kHw) cfRel(kHw);
   if (kSandbox) cfRel(kSandbox);
   if (vRating) cfRel(vRating);
-  if (!info) return;
+  if (!info) return false;
 
   auto reg = reinterpret_cast<int (*)(unsigned, Ref, Factory)>(active.registration);
-  if ((requested & kAvc) && reg(0x61766331u /*avc1*/, info, create) == 0)
-    registered.fetch_or(kAvc, std::memory_order_release);
+  const bool ok = reg(codec, info, factory) == 0;
   cfRel(info);
+  return ok;
+}
+
+void register_mac_decoders() {
+  if ((requested & kAvc) && register_rated_decoder(0x61766331u /*avc1*/, create))
+    registered.fetch_or(kAvc, std::memory_order_release);
 }
 }  // namespace
+
+int register_ios_hevc(unsigned type, Ref info, void* original_factory) {
+  auto reg = reinterpret_cast<int (*)(unsigned, Ref, Factory)>(active.registration);
+  // Keep Apple's built-in VCPHEVCDecoder registered so ImageIO/CMPhoto HEIC still
+  // images (including monochrome alpha channels and decoder property queries) fall
+  // back to it instead of failing when create_hevc declines them.
+  int rc = reg(type, info, reinterpret_cast<Factory>(original_factory));
+  if (rc != 0) return rc;
+  if (register_rated_decoder(0x68766331u /*hvc1*/, create_hevc)) {
+    if (!(registered.fetch_or(kHevc, std::memory_order_release) & kHevc)) {
+      static constexpr char kMsg[] = "ikernel: registered Android HEVC decoder\n";
+      log_line(kMsg, sizeof(kMsg) - 1);
+    }
+  }
+  return rc;
+}
 
 int mac_create_session(void* a0, void* a1, void* a2, void* a3, void* a4, void* a5, void* a6) {
   int expected = 0;

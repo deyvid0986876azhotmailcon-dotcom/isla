@@ -12,6 +12,7 @@
 #include <signal.h>
 #include <sys/eventfd.h>
 #include <sys/file.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -47,6 +48,9 @@ int g_port = kDefaultPort;
 const char* g_panel_socket = nullptr;
 const char* g_audio_socket = nullptr;
 int g_refresh_hz = 60;
+
+void ensure_brightness_watch();
+
 namespace {
 
 // Whether there is a panel link at all: a TCP port or a Unix socket.
@@ -86,7 +90,18 @@ uint32_t g_host_changes = 0;  // those of pictures the GPU's host shows itself (
 std::atomic<bool (*)(Picture*)> g_scanout_lock{nullptr};
 std::atomic<void (*)()> g_scanout_unlock{nullptr};
 bool g_power = true;
-uint32_t g_brightness = 0;  // slider + 1, zero until CoreBrightness publishes a position
+uint32_t g_brightness = 0;  // slider + 1, zero until CoreBrightness publishes a position (this process)
+// Guest set_properties runs in children. The framebuffer-owning guest often serves the
+// panel; shm lets brightness() from any guest wake that process's IDPW path.
+struct BrightnessShared {
+  std::atomic<uint32_t> value{0};       // slider + 1; 0 = none yet
+  std::atomic<uint32_t> generation{0};  // bumps on every distinct publish
+};
+BrightnessShared* g_brightness_shm = nullptr;
+// The panel listener (serve_client) often runs in a guest that called start(), not in the
+// first process where init_brightness() ran. Each process that serves IDPW needs its own
+// watcher to copy shm into that process's g_brightness and wake its g_cond.
+std::atomic<bool> g_brightness_watch_started{false};
 uint32_t g_sensor_us[kSensors + 1] = {};  // by Sensor: how often iOS wants its samples, 0 none (under g_lock)
 uint32_t g_cursor_img_seq = 0;  // under g_lock
 uint32_t g_cursor_w = 0, g_cursor_h = 0;  // under g_lock
@@ -117,6 +132,8 @@ bool write_all(int fd, const void* p, size_t n) {
 
 // Reads the client's input until it closes the connection.
 void* touch_main(void* arg) {
+  pthread_setname_np(pthread_self(), "panel-touch");
+  setpriority(PRIO_PROCESS, 0, -8);
   PanelClient* client = static_cast<PanelClient*>(arg);
   const int fd = client->fd;
   PanelReader reader;
@@ -467,8 +484,12 @@ void* listen_main(void*) {
   const int ls_tcp = g_port > 0 ? listen_tcp(g_port, 4, "panel") : -1;
   if (ls_unix < 0 && ls_tcp < 0) return nullptr;
   while (true) {
+    // Watcher startup is independent of g_started: a failed create must retry even
+    // after the listener is up, or IDPW never carries a live brightness.
+    ensure_brightness_watch();
     pollfd fds[2] = {{ls_unix, POLLIN, 0}, {ls_tcp, POLLIN, 0}};
-    if (poll(fds, 2, -1) < 0) {
+    const int timeout = g_brightness_watch_started.load(std::memory_order_acquire) ? -1 : 1000;
+    if (poll(fds, 2, timeout) < 0) {
       if (errno == EINTR) continue;
       break;
     }
@@ -480,6 +501,7 @@ void* listen_main(void*) {
         if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) usleep(100000);
         continue;
       }
+      ensure_brightness_watch();
       pthread_t thread;
       const int err = create_host_thread(&thread, nullptr, serve_client,
                                          reinterpret_cast<void*>(static_cast<intptr_t>(fd)));
@@ -922,6 +944,8 @@ constexpr uint32_t kAudioMagic = 0x55414449;  // 'IDAU'
 // What the guest's driver writes to `in` (one record per write), out to the socket's
 // client. Ends when the guest has closed the device.
 void* audio_main(void* arg) {
+  pthread_setname_np(pthread_self(), "audio-link");
+  setpriority(PRIO_PROCESS, 0, -8);
   const int in = static_cast<int>(reinterpret_cast<intptr_t>(arg));
   const int ls_unix = g_audio_socket ? listen_unix(g_audio_socket, "audio") : -1;
   if (ls_unix >= 0) logf("ikernel: audio link on %s", g_audio_socket);
@@ -1269,6 +1293,8 @@ void start() {
     g_started = false;
     return;
   }
+  // Same process as serve_client: copy guest shm publishes into this process's g_brightness.
+  ensure_brightness_watch();
   pthread_t t;
   pthread_attr_t attr;
   pthread_attr_init(&attr);
@@ -1608,13 +1634,71 @@ void torch_after_fork(bool child) {
 
 void set_input_sink(InputSink sink) { g_sink.store(sink); }
 
-void brightness(uint32_t slider) {
-  pthread_mutex_lock(&g_lock);
-  if (g_brightness != slider + 1) {
-    g_brightness = slider + 1;
-    pthread_cond_broadcast(&g_cond);
+// Framebuffer-owning guest: shm publishes → copy under g_lock → wake panel clients (IDPW).
+void* brightness_watch(void*) {
+  BrightnessShared* s = g_brightness_shm;
+  if (!s) return nullptr;
+  uint32_t seen = 0;
+  while (true) {
+    const uint32_t now = s->generation.load(std::memory_order_acquire);
+    if (now == seen) {
+      shm::wait(&s->generation, seen, -1);
+      continue;
+    }
+    seen = now;
+    const uint32_t value = s->value.load(std::memory_order_acquire);
+    pthread_mutex_lock(&g_lock);
+    if (g_brightness != value) {
+      g_brightness = value;
+      pthread_cond_broadcast(&g_cond);
+      static int logged;
+      if ((logged++ % 20) == 0)
+        logf("ikernel: brightness: panel %.3f",
+             value ? (value - 1) / 65536.f : -1.f);
+    }
+    pthread_mutex_unlock(&g_lock);
   }
-  pthread_mutex_unlock(&g_lock);
+}
+
+void ensure_brightness_watch() {
+  if (!g_brightness_shm || g_brightness_watch_started.load(std::memory_order_acquire)) return;
+  static uint64_t retry_at = 0;
+  if (retry_at && now_ms() < retry_at) return;
+  if (g_brightness_watch_started.exchange(true)) return;
+  pthread_t wt;
+  const int err = create_host_thread(&wt, nullptr, brightness_watch, nullptr);
+  if (err != 0) {
+    retry_at = now_ms() + 1000;
+    g_brightness_watch_started.store(false, std::memory_order_release);
+    logf("ikernel: brightness: cannot start watcher: errno %d", err);
+    return;
+  }
+  pthread_detach(wt);
+}
+
+void init_brightness() {
+  if (g_brightness_shm) return;
+  g_brightness_shm = new (shm::alloc(sizeof(BrightnessShared))) BrightnessShared();
+  // Watcher starts with the panel listener (start): that is often a guest process.
+}
+
+void brightness(uint32_t slider) {
+  const uint32_t value = slider + 1;
+  BrightnessShared* s = g_brightness_shm;
+  if (!s) {
+    // Before init_brightness (should not happen on a normal boot path).
+    pthread_mutex_lock(&g_lock);
+    if (g_brightness != value) {
+      g_brightness = value;
+      pthread_cond_broadcast(&g_cond);
+    }
+    pthread_mutex_unlock(&g_lock);
+    return;
+  }
+  const uint32_t prev = s->value.exchange(value, std::memory_order_acq_rel);
+  if (prev == value) return;
+  s->generation.fetch_add(1, std::memory_order_release);
+  shm::futex_wake_all(&s->generation);
 }
 
 void power(bool on) {

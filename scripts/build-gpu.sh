@@ -68,6 +68,17 @@ build_bundle() {
     local OBJC="-fobjc-arc -Wno-unguarded-availability-new -Wno-deprecated-declarations \
       -Wno-objc-protocol-method-implementation -include $COMPAT/RgfxIOSPrefix.h \
       -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-property-synthesis"
+    # Standalone Metal clients have no compiler service. Carry the same turn shader
+    # in the iOS bundle when Xcode's optional Metal toolchain is installed.
+    if xcrun -sdk iphoneos metal -v >/dev/null 2>&1; then
+        sed -n '/^static NSString .*kRgfxRotateSource = @R"(/,/^)";/ { /^static NSString /d; /^)";/d; p; }' \
+            "$SRC/src/RgfxRotatedSurface.mm" > "$OBJ/turn.metal"
+        test -s "$OBJ/turn.metal"
+        xcrun -sdk iphoneos metal -mios-version-min="$MIN" -c "$OBJ/turn.metal" -o "$OBJ/turn.air"
+        xcrun -sdk iphoneos metallib "$OBJ/turn.air" -o "$OBJ/turn.metallib"
+        xxd -i -n rgfxTurn "$OBJ/turn.metallib" | sed 's/^unsigned/static const unsigned/; /rgfxTurn_len/d' > "$OBJ/RgfxTurn.inc"
+        OBJC="$OBJC -DRGFX_EMBED_TURN -I $OBJ"
+    fi
     local CORE="RgfxObjectModel RgfxCaps RgfxRingWriter RgfxSerializer RgfxEncoder RgfxWireLayout RgfxRegion
       RgfxReplyReader RgfxLibraryKey RgfxCompletionThread RgfxFunctionConstants RgfxBinaryArchiveFile
       RgfxAirArguments RgfxKnownPipelines RgfxSlabs RgfxIcbSlotTable RgfxLibraryStream

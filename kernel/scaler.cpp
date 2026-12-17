@@ -12,6 +12,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <mutex>
+#include <vector>
 
 #include "log.h"
 #include "signals.h"
@@ -367,13 +368,168 @@ struct PlaneCopy {
   const Tables* t;  // an 8-bit copy's tables (yuv8_rows, rgb8_rows), or none (copy_rows)
   bool plain;       // (yuv8_rows) texel for texel: each row from the source's row
   bool same;        // (yuv8_rows) and the codes unchanged: the bytes as they are
+
+  // Y'CbCr to RGB without a quarter turn (in particular, a detached video
+  // layer). Each source plane stays on one sample row across the output row.
+  // Choose the depth once, and keep the walks and layouts local to the loop.
+  template <bool ten>
+  void yuv_to_rgb(int first, int last) const {
+    const Plane luma = s->pl[0], chroma = s->pl[1], out = d->pl[0];
+    const Walk y = walk[0], uv = walk[1];
+    const Format dst = d->f;
+    const Csc matrix = *k;
+    static constexpr int at[2] = {0, 1};
+    for (int row = first; row < last; ++row) {
+      uint8_t* q = out.p + uint64_t(y0 + row) * out.stride + 4 * x0;
+      int64_t lx = y.x0 + y.dyx * row, cx = uv.x0 + uv.dyx * row;
+      const int32_t ly = int32_t(y.y0 + y.dyy * row), cy = int32_t(uv.y0 + uv.dyy * row);
+      for (int x = x0; x < x1; ++x, q += 4) {
+        uint32_t in[3];
+        sample(luma, int32_t(lx), ly, at, 1, ten, in);
+        sample(chroma, int32_t(cx), cy, at, 2, ten, in + 1);
+        lx += y.dxx, cx += uv.dxx;
+        q[dst.r] = code8(apply(matrix, 0, in));
+        q[dst.g] = code8(apply(matrix, 1, in));
+        q[dst.b] = code8(apply(matrix, 2, in));
+        q[dst.a] = 255;  // Y'CbCr is opaque, even when laid over another layer.
+      }
+    }
+  }
 };
+
+// Between two 420v surfaces or two 420f surfaces the colour matrix is the identity.
+// Each plane reads only its counterpart, with the same sampling and rounding as copy_rows.
+template <int plane>
+void copy_yuv8_rows(void* ctx, int first, int last) {
+  const PlaneCopy& c = *static_cast<const PlaneCopy*>(ctx);
+  const Plane& src = c.s->pl[plane];
+  const Plane& dst = c.d->pl[plane];
+  const Walk& w = c.walk[plane];
+  constexpr int n = plane + 1;  // one luma code or a Cb, Cr pair
+  static constexpr int at[2] = {0, 1};
+  for (int row = first; row < last; ++row) {
+    uint8_t* line = dst.p + uint64_t(c.y0 + row) * dst.stride;
+    int64_t px = w.x0 + w.dyx * row, py = w.y0 + w.dyy * row;
+    for (int x = c.x0; x < c.x1; ++x, px += w.dxx, py += w.dxy) {
+      uint32_t in[n];
+      sample(src, int32_t(px), int32_t(py), at, n, false, in);
+      for (int i = 0; i < n; ++i) line[n * x + i] = code8(in[i]);
+    }
+  }
+}
+
+struct Tap {
+  int lo, hi;
+  uint32_t weight;
+};
+
+std::vector<Tap> taps(int64_t pos, int64_t step, int count, int size) {
+  std::vector<Tap> result;
+  result.reserve(count);
+  for (int i = 0; i < count; ++i, pos += step) {
+    const int at = int(pos >> 16);
+    result.push_back({std::clamp(at, 0, size - 1), std::clamp(at + 1, 0, size - 1), uint32_t(pos >> 8) & 255});
+  }
+  return result;
+}
+
+struct YuvEnlargement {
+  const PlaneCopy& plane;
+  std::vector<Tap> x, y;
+};
+
+template <int channels, bool turn>
+void enlarge_yuv8_rows(void* ctx, int first, int last) {
+  const auto& job = *static_cast<const YuvEnlargement*>(ctx);
+  const PlaneCopy& c = job.plane;
+  const Plane& src = c.s->pl[c.plane];
+  const Plane& dst = c.d->pl[c.plane];
+  // Work in source orientation so sample()'s horizontal rounding always
+  // precedes the vertical blend. The pool divides up destination rows.
+  const int x0 = turn ? first : 0, x1 = turn ? last : int(job.x.size());
+  const int y0 = turn ? 0 : first, y1 = turn ? int(job.y.size()) : last;
+  constexpr int tile = 32;
+  for (int base = x0; base < x1; base += tile) {
+    const int n = std::min(tile, x1 - base);
+    // Adjacent source rows occupy opposite slots. Enlarging an image can
+    // reuse both horizontally filtered rows for several output lines.
+    uint16_t cache[2][tile * channels];
+    int tag[2] = {-1, -1};
+    auto line = [&](int sy) {
+      const int slot = sy & 1;
+      if (tag[slot] != sy) {
+        const uint8_t* row = src.p + sy * src.stride;
+        for (int j = 0; j < n; ++j) {
+          const Tap& x = job.x[base + j];
+          for (int i = 0; i < channels; ++i) {
+            const uint32_t a = unit8(row[x.lo * channels + i]), b = unit8(row[x.hi * channels + i]);
+            cache[slot][j * channels + i] = (a * (256 - x.weight) + b * x.weight) >> 8;
+          }
+        }
+        tag[slot] = sy;
+      }
+      return cache[slot];
+    };
+    // A turn makes these columns in the destination. Write several at once
+    // to avoid a full stride between every pair of byte stores.
+    constexpr int group = turn ? 8 : 1;
+    for (int y = y0; y < y1; y += group) {
+      uint8_t column[group][tile * channels];
+      const int count = std::min(group, y1 - y);
+      for (int k = 0; k < count; ++k) {
+        const Tap& t = job.y[y + k];
+        const uint16_t* a = line(t.lo);
+        const uint16_t* b = line(t.hi);
+        uint8_t* out = turn ? column[k] : dst.p + (c.y0 + y) * dst.stride + (c.x0 + base) * channels;
+        for (int i = 0; i < n * channels; ++i)
+          out[i] = code8((a[i] * (256 - t.weight) + b[i] * t.weight) >> 8);
+      }
+      if (turn) {
+        for (int x = 0; x < n; ++x) {
+          uint8_t* dstrow = dst.p + (c.y0 + base + x) * dst.stride + (c.x0 + y) * channels;
+          for (int k = 0; k < count; ++k)
+            memcpy(dstrow + k * channels, column[k] + x * channels, channels);
+        }
+      }
+    }
+  }
+}
+
+bool try_copy_or_enlarge_yuv8(const PlaneCopy& c, int rows, bool turn) {
+  const Plane& src = c.s->pl[c.plane];
+  const Plane& dst = c.d->pl[c.plane];
+  const Walk& w = c.walk[c.plane];
+  const int width = c.x1 - c.x0;
+  constexpr int one = 1 << 16;
+  if (w.dxx == one && w.dyy == one && !((w.x0 | w.y0) & (one - 1)) &&
+      w.x0 >= 0 && w.y0 >= 0 && (w.x0 >> 16) + width <= src.w && (w.y0 >> 16) + rows <= src.h) {
+    for (int y = 0; y < rows; ++y)
+      memcpy(dst.p + (c.y0 + y) * dst.stride + c.x0 * dst.bpe,
+             src.p + ((w.y0 >> 16) + y) * src.stride + (w.x0 >> 16) * src.bpe, width * src.bpe);
+    return true;
+  }
+  // Cache filtered rows for enlargement along the source vertical axis.
+  // A quarter turn advances along that axis across a destination row.
+  const int64_t step = turn ? w.dxy : w.dyy;
+  if (std::abs(step) >= one) return false;
+  YuvEnlargement job{c, taps(w.x0, turn ? w.dyx : w.dxx, turn ? rows : width, src.w),
+                     taps(w.y0, step, turn ? width : rows, src.h)};
+  auto fn = turn ? (c.plane ? enlarge_yuv8_rows<2, true> : enlarge_yuv8_rows<1, true>)
+                 : (c.plane ? enlarge_yuv8_rows<2, false> : enlarge_yuv8_rows<1, false>);
+  Pool::run(rows, fn, &job);
+  return true;
+}
 
 void copy_rows(void* ctx, int first, int last) {
   const PlaneCopy& c = *static_cast<const PlaneCopy*>(ctx);
   const Image& s = *c.s;
   const Image& d = *c.d;
   const Csc& k = *c.k;
+  if (s.yuv() && !d.yuv() && !c.walk[0].dxy && !c.walk[1].dxy) {
+    if (s.ten()) c.yuv_to_rgb<true>(first, last);
+    else c.yuv_to_rgb<false>(first, last);
+    return;
+  }
   const Plane& out = d.pl[c.plane];
   static constexpr int kYuvAt[2] = {0, 1};
   const int rgb_at[4] = {s.f.r, s.f.g, s.f.b, s.f.a};
@@ -718,12 +874,21 @@ void copy(const iosurface::Props& sp, const uint8_t* sbase, Rect from, const ios
                      fixed(ey * by * ry)};
     }
     if (!c.t) {
-      Pool::run(y1 - c.y0, copy_rows, &c);
+      Pool::Fn rows = copy_rows;
+      if (s.f.kind == Kind::kYuv8 && sp.pixel_format == dp.pixel_format) {
+        if (sbase != dbase && try_copy_or_enlarge_yuv8(c, y1 - c.y0, transform & kTurn)) continue;
+        rows = dpl ? copy_yuv8_rows<1> : copy_yuv8_rows<0>;
+      }
+      Pool::run(y1 - c.y0, rows, &c);
     } else if (d.yuv()) {
+      c.plain = straight(c.walk[dpl], s.pl[dpl], c.x0, c.x1, c.y0, y1);
+      // The same codes enlarged: the filtered rows are kept from one line to the next.
+      if (!c.plain && sp.pixel_format == dp.pixel_format && sbase != dbase &&
+          try_copy_or_enlarge_yuv8(c, y1 - c.y0, transform & kTurn))
+        continue;
       c.same = true;
       for (int v = 0; v < 256 && c.same; ++v)
         c.same = tables.lut[dpl ? 1 : 0][v] == v && (!dpl || tables.lut[2][v] == v);
-      c.plain = straight(c.walk[dpl], s.pl[dpl], c.x0, c.x1, c.y0, y1);
       Pool::run(y1 - c.y0, yuv8_rows, &c);
     } else {
       // Texel for texel in the luma, the chroma along the rows (rgb8_straight_rows): the

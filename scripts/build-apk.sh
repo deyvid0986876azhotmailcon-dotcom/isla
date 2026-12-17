@@ -39,16 +39,27 @@ D8="$(tool "$BT/d8")"
 APKSIGNER="$(tool "$BT/apksigner")"
 # The zip of the APK's entries; without it nothing can be added to base.apk.
 command -v zip >/dev/null || { echo "build-apk.sh: no zip: it packs the APK (install zip, or zip.exe on Windows)"; exit 1; }
-rm -rf "$O" && mkdir -p "$O/classes" "$O/dex" "$O/gen"
+rm -rf "$O" && mkdir -p "$O/classes" "$O/hidden-classes" "$O/dex" "$O/gen"
 "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
 "$BT/aapt2" link --debug-mode -o "$O/base.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" "$O/res.zip"
-javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
+if [ -d app/hidden-api ]; then
+  javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/hidden-classes" $(find app/hidden-api -name '*.java')
+fi
+RUNTIME_JARS="$(ls app/libs/runtime/*.jar 2>/dev/null || true)"
+JAVAC_CP="$JAR:$O/hidden-classes"
+for rj in $RUNTIME_JARS; do JAVAC_CP="$JAVAC_CP:$rj"; done
+javac --release 8 -Xlint:-options -cp "$JAVAC_CP" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
 # d8 reads a file of its own arguments, which keeps the command line short: where the SDK's
 # wrapper is a batch file, the shell hands it to cmd.exe, which limits what a command line
 # may carry, and the app's classes are more than that.
 find "$O/classes" -name '*.class' > "$O/dex-args.txt"
+for rj in $RUNTIME_JARS; do printf '%s\n' "$rj" >> "$O/dex-args.txt"; done
 "$D8" --lib "$JAR" --min-api 26 --output "$O/dex" "@$O/dex-args.txt"
+if [ -x "$BT/dexdump" ] && "$BT/dexdump" "$O/dex/classes.dex" | grep -qE "Class descriptor.*Landroid/(net/wifi/IWifiManager|bluetooth/IBluetoothManager|app/IActivityManager)"; then
+  echo "build-apk.sh: compile-only hidden-api stub leaked into classes.dex" >&2
+  exit 1
+fi
 (cd "$O/dex" && zip -q -j ../base.apk classes.dex)
 mkdir -p "$O/lib/arm64-v8a"
 cp build/android/ikernel "$O/lib/arm64-v8a/libikernel.so"
@@ -136,6 +147,11 @@ if [ -f "$O/lib/arm64-v8a/libidroid_vulkan.so" ]; then
   cat build/gpu/driver/LICENSES.txt >> "$O/assets/NOTICES.txt"
   (cd "$O" && zip -q base.apk assets/NOTICES.txt)
 fi
+if [ -f app/libs/LICENSES.txt ]; then
+  mkdir -p "$O/assets"
+  cat app/libs/LICENSES.txt >> "$O/assets/NOTICES.txt"
+  (cd "$O" && zip -q base.apk assets/NOTICES.txt)
+fi
 if [ -f build/camera/ISP.mediacapture ]; then
   mkdir -p "$O/assets/camera"
   cp build/camera/ISP.mediacapture "$O/assets/camera/"
@@ -182,14 +198,6 @@ if [ -d build/guest-installer/share ]; then
   mkdir -p "$O/assets/share"
   cp -R build/guest-installer/share/Payload "$O/assets/share/"
   (cd "$O" && zip -q -r base.apk assets/share)
-fi
-# Opt-in rootless Procursus bootstrap (dpkg, apt, CLI tools) and Sileo (scripts/build-sileo.sh).
-if [ -f build/guest-sileo/jb.tar.gz ]; then
-  mkdir -p "$O/assets/sileo"
-  cp build/guest-sileo/jb.tar.gz "$O/assets/sileo/jb.tar.gz"
-  (cd "$O" && zip -q -0 base.apk assets/sileo/jb.tar.gz)
-else
-  echo "build-apk.sh: no build/guest-sileo/jb.tar.gz: Sileo and dpkg bootstrap unavailable"
 fi
 # The app's own license, for the settings' license page.
 mkdir -p "$O/assets" && cp LICENSE "$O/assets/LICENSE"

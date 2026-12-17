@@ -46,7 +46,7 @@ final class BootStats {
 
     synchronized void endRestart() { restarting = false; }
 
-    // Valueless ikernel flags must not consume the next option when parsing the command.
+    // Value-less ikernel flags from kernel/main.cpp; every other option takes one value.
     static int optionWidth(String arg) {
         return "--no-qos-nice".equals(arg) || "--sileo".equals(arg)
                 || "--tweaks".equals(arg) || "--avc-decoder".equals(arg)
@@ -71,8 +71,8 @@ final class BootStats {
         return result;
     }
 
-    // ikernel takes option/value pairs up to the guest executable (kernel/main.cpp).
-    // Skip flags that do not take a value.
+    // ikernel takes option/value pairs up to the guest executable (kernel/main.cpp),
+    // except the value-less flags listed in optionWidth.
     static boolean requestsGpu(java.util.List<String> command) {
         boolean gpu = false;
         for (int i = 1; i + 1 < command.size(); ) {
