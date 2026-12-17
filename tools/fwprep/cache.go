@@ -205,6 +205,11 @@ var codePatches = []codePatch{
 	// class list (0x1E181BD08) to search the icon model locally.
 	{addr: 0x1C5B15168, phone: true, sum: "b0c79a243ffeb5d6ee97e482931b92dfe3b5e0f526decef9d8d7066d70e32da5",
 		words: []uint32{0xD00DE828, 0xF9468500}},
+	// Isla: CMCapture's call to FigCapturePreloadShaders (bl 0x1B092A048), which iDroid 0.10
+	// replaced in place with a nop. A root that ran that version gets the firmware's own word
+	// back, and the camera's shaders are made before it opens, not while it is used.
+	{addr: 0x1B0929CE8, phone: true, sum: "04ca88f2b88d606239021d6eb03752f117e3f73fb022df93dbe99ab93edf368b",
+		words: []uint32{branch(0x1B0929CE8, 0x1B092A048) | 0x80000000}},
 }
 
 const posterPC = 0x222D56470
@@ -1200,7 +1205,7 @@ func patchCache(dir string) error {
 // each version of the list (a patch already made is left). The Data volume is not touched.
 const (
 	watchCachePatchVersion = "2\n"               // 1: the empty face gallery; 2: appsRestoreFile
-	phoneCachePatchVersion = "phone-7-library\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search
+	phoneCachePatchVersion = "phone-7-isla-1\n" // 1: display gamut; 2: display query retry budget (also iPad); 3: ChronoServices PNG icons; 4: snapshots' gamut; 5: also iPad; 6: SpringBoard snapshot; 7: App Library search
 )
 
 func refreshCachePatches(root string) error {

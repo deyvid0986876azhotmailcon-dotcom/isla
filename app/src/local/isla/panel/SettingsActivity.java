@@ -527,6 +527,9 @@ public final class SettingsActivity extends Activity {
                         prefs.edit().putInt(CameraLink.FLASH, which).apply();
                         render();
                     }));
+            ui.switchRow(guest, getString(R.string.isla_rotate), getString(R.string.isla_rotate_detail),
+                    OrientationLockSync.rotates(this), (button, checked) ->
+                            prefs.edit().putBoolean(OrientationLockSync.ROTATE, checked).apply());
             row(guest, getString(R.string.clip_title), getString(R.string.clip_detail), v -> GuestClipboard.menu(this));
             boolean optedIn = MicLink.optedIn(this);
             micEnabled = MicLink.enabled(this);

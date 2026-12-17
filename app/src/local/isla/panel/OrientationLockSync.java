@@ -50,6 +50,13 @@ final class OrientationLockSync {
         new File(home, SYNCED_NAME).delete();
     }
 
+    /** Isla: whether the window turns with the phone (Settings). Off, it stays upright, whatever the locks say. */
+    static final String ROTATE = "isla_rotate";
+
+    static boolean rotates(Context c) {
+        return c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(ROTATE, false);
+    }
+
     private final Context app;
     private final Device device;
     private final Listener listener;
@@ -77,6 +84,7 @@ final class OrientationLockSync {
     }
 
     int initialRequestedOrientation() {
+        if (!rotates(app)) return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
         boolean androidLocked = readAndroidLocked();
         synchronized (STATE_LOCK) {
             if (sharedState != null && syncedDevice == device) {
@@ -88,6 +96,7 @@ final class OrientationLockSync {
     }
 
     int currentRequestedOrientation() {
+        if (!rotates(app)) return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
         synchronized (STATE_LOCK) {
             if (sharedState != null && syncedDevice == device) {
                 return toRequestedOrientation(sharedState.activityMode());

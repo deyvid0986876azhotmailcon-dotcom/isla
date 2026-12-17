@@ -823,6 +823,7 @@ public final class MainActivity extends Activity {
         super.onStart();
         if (displayManager != null && !mac && !watch) displayManager.registerDisplayListener(displayListener, volumeHandler);
         if (orientationLock != null) orientationLock.start();
+        syncRequestedOrientation();  // Isla: Settings may have changed it meanwhile
         if (panel != null && !mac && !watch) panel.syncRotation();
         final android.content.Context app = getApplicationContext();
         final PanelLink startLink = link;

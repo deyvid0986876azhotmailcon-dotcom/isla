@@ -5,6 +5,8 @@
     <string name="settings_lock_in_on">Mientras iOS está prendido, Android no deja ir al inicio, a las apps recientes ni a las notificaciones. Para salir, apagá iOS: mantené los dos botones de volumen (en una emergencia: deslizá desde abajo y mantené)</string>
     <string name="settings_nav_bar_locked">Oculta mientras el modo encerrado está activo: el inicio y las apps recientes están bloqueados</string>
     <string name="settings_lock_in_off">Los gestos de Android funcionan como siempre dentro de la app</string>
+    <string name="isla_rotate">Girar la pantalla</string>
+    <string name="isla_rotate_detail">Apagado: iOS queda siempre en vertical</string>
     <string name="camera_flash">Flash de las fotos</string>
     <string name="camera_flash_off">Apagado</string>
     <string name="camera_flash_auto">Automático</string>
