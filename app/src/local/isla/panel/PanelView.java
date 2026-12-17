@@ -730,6 +730,9 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
                 t = Math.max(0, t);
                 b = Math.min(height, b);
             }
+            int lift = islandLift(q, l, t, r, width);
+            t -= lift;
+            b -= lift;
             screen.set(l, t, r, b);
             nativeSizeLayout = nativeSize;
             outline.rewind();
@@ -739,6 +742,31 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         placeLayer();
         Runnable told = onLayout;
         if (told != null) post(told);
+    }
+
+    /** Isla: the middle of iOS's Dynamic Island, from the panel's top, in widths of the panel (29.5 of 390 points). */
+    private static final float ISLAND_MIDDLE = 29.5f / 390f;
+
+    /**
+     * Isla: how far up the panel goes so that iOS's Dynamic Island sits on this phone's camera
+     * hole, as an iPhone 14 Pro's sits on its cameras: the hole's middle and the island's meet.
+     * 0 where the top edge has no hole in its middle (none, or one in a corner), and for a
+     * panel turned, zoomed, a Mac's or a watch's. Under the lock.
+     */
+    private int islandLift(int q, int l, int t, int r, int width) {
+        if (mac || watch || q != 0 || Build.VERSION.SDK_INT < 29) return 0;
+        if (zoomButton != null && zoom > 1f) return 0;
+        android.view.WindowInsets insets = getRootWindowInsets();
+        android.view.DisplayCutout cutout = insets == null ? null : insets.getDisplayCutout();
+        if (cutout == null) return 0;
+        Rect hole = cutout.getBoundingRectTop();
+        if (hole == null || hole.isEmpty()) return 0;
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        float holeX = hole.exactCenterX() - at[0], holeY = hole.exactCenterY() - at[1];
+        if (Math.abs(holeX - width / 2f) > width / 20f) return 0;
+        int lift = Math.round(t + ISLAND_MIDDLE * (r - l) - holeY);
+        return lift > 0 && lift < (r - l) / 10 ? lift : 0;
     }
 
     /**
