@@ -25,9 +25,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  crates/metal2vulkan/src/cache/mod.rs          |  2 +-
  .../lower/stage_io/extended_unorm_color.rs    |  2 +-
  .../src/pipeline/extended_blend.rs            | 35 ++++++++++++++++---
- .../src/pipeline/extended_blend/tests.rs      | 32 +++++++++++++++++
+ .../src/pipeline/extended_blend/tests.rs      | 33 +++++++++++++++++
  .../src/pipeline/link/graphics.rs             |  1 +
- 5 files changed, 66 insertions(+), 6 deletions(-)
+ 5 files changed, 67 insertions(+), 6 deletions(-)
 
 diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
 index 9214f6035f8befc953af92bc88f5bfe8af3da26a..9796a7a118d946abc33b93abec59d28691e10e23 100644
@@ -112,10 +112,10 @@ index 7832f6b75beac7e1a77b30f83b9bada89d8b3745..4d621849306dfdc12b5f31e8c357cb44
      }
      if b.rgb_operation == BlendOperation::Unspecialized {
 diff --git a/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs b/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
-index 2904baf261fdfff517a3184b8fb00cdff0131785..62c4235acdecbeb041108ce6fc3a8ff38e4b3a03 100644
+index 2904baf261fdfff517a3184b8fb00cdff0131785..23f15cf2d68a60e4ddc11cc0992ec7e8889bd3f8 100644
 --- a/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
 +++ b/crates/metal2vulkan/src/pipeline/extended_blend/tests.rs
-@@ -479,3 +479,35 @@ fn bgr10_multi_attachment_uses_first_alpha_without_dual_source() {
+@@ -479,3 +479,36 @@ fn bgr10_multi_attachment_uses_first_alpha_without_dual_source() {
      assert_eq!(b.lanes, None);
      assert!(!b.state.reads_second_output());
  }
@@ -138,8 +138,9 @@ index 2904baf261fdfff517a3184b8fb00cdff0131785..62c4235acdecbeb041108ce6fc3a8ff3
 +    for (name, b) in [("modulate", modulate), ("screen", screen)] {
 +        assert!(!covered(PixelFormat::BGR10XR, &b, &floor), "{name}");
 +        assert!(shader_blend_supported(PixelFormat::BGR10XR, &b, &floor), "{name}");
-+        // `BGRA10_XR` has no shader path: it stays refused, as before.
-+        assert!(!covered(PixelFormat::BGRA10XR, &b, &floor), "{name}");
++        // `BGRA10_XR` has no shader path: it stays covered, and link refuses its second output
++        // naming dual-source blending, as before.
++        assert!(covered(PixelFormat::BGRA10XR, &b, &floor), "{name}");
 +        assert!(!shader_blend_supported(PixelFormat::BGRA10XR, &b, &floor), "{name}");
 +    }
 +    assert!(covered(PixelFormat::BGR10XR, &over, &floor));
