@@ -756,18 +756,29 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private int islandLift(int q, int l, int t, int r, int width) {
         if (mac || watch || q != 0 || Build.VERSION.SDK_INT < 29) return 0;
         if (zoomButton != null && zoom > 1f) return 0;
-        android.view.WindowInsets insets = getRootWindowInsets();
-        android.view.DisplayCutout cutout = insets == null ? null : insets.getDisplayCutout();
-        if (cutout == null) return 0;
-        Rect hole = cutout.getBoundingRectTop();
-        if (hole == null || hole.isEmpty()) return 0;
-        int[] at = new int[2];
-        getLocationInWindow(at);
-        float holeX = hole.exactCenterX() - at[0], holeY = hole.exactCenterY() - at[1];
-        if (Math.abs(holeX - width / 2f) > width / 20f) return 0;
-        int lift = Math.round(t + ISLAND_MIDDLE * (r - l) - holeY);
-        return lift > 0 && lift < (r - l) / 10 ? lift : 0;
+        // The display's own, not the window's insets: those can come after the first layout,
+        // and a size that does not change lays nothing out again.
+        Display d = getDisplay();
+        android.view.DisplayCutout cutout = d == null ? null : d.getCutout();
+        Rect hole = cutout == null ? null : cutout.getBoundingRectTop();
+        int lift = 0;
+        if (hole != null && !hole.isEmpty()) {
+            int[] at = new int[2];
+            getLocationOnScreen(at);
+            float holeX = hole.exactCenterX() - at[0], holeY = hole.exactCenterY() - at[1];
+            if (Math.abs(holeX - width / 2f) <= width / 20f) {
+                lift = Math.round(t + ISLAND_MIDDLE * (r - l) - holeY);
+                if (lift <= 0 || lift >= (r - l) / 10) lift = 0;
+            }
+        }
+        if (lift != loggedLift) {
+            loggedLift = lift;
+            android.util.Log.i("Isla", "island: camera hole " + hole + ", panel " + l + "," + t + "-" + r
+                    + ", lifted " + lift);
+        }
+        return lift;
     }
+    private int loggedLift = -1;
 
     /**
      * How the panel is seen (null: from the front), as WatchCase sees its case; `away` where
