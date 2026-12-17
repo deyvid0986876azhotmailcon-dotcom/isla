@@ -61,6 +61,7 @@ jobs:
       # se vea en minutos y no después de armar la GPU.
       - name: "Isla: prueba rápida (Java y fwprep)"
         run: |
+          python3 tests/android/jni-names.py
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           JAR="$ANDROID_HOME/platforms/android-37.0/android.jar"
           O=$(mktemp -d)

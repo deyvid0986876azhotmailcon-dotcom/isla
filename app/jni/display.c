@@ -1332,7 +1332,7 @@ JNIEXPORT jboolean JNICALL Java_local_isla_panel_DisplayLink_listeningNative(JNI
 
 // Live presented refresh rate of the physical Android display (bounded by its active mode),
 // used to relax ADPF targets under thermal or power caps without reacting to idle LTPO dips.
-JNIEXPORT void JNICALL Java_dev_idroid_panel_DisplayLink_setDisplayRefreshRate(
+JNIEXPORT void JNICALL Java_local_isla_panel_DisplayLink_setDisplayRefreshRate(
     JNIEnv* env, jclass cls, jint display_id, jfloat mode_hz, jfloat live_hz, jboolean capped) {
   (void)env;
   (void)cls;
