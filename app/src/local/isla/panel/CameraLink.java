@@ -46,6 +46,9 @@ final class CameraLink implements Closeable {
     static final String ENABLED = "iphone_camera_enabled";
     static final String HAS_WIDE = "camera_has_ultra_wide";
     static final String PREFER_WIDE = "iphone_prefer_ultra_wide";
+    /** Isla: the flash for photos. iOS's own flash button does not reach Android (the guest provider rejects FlashMode). */
+    static final String FLASH = "isla_photo_flash";
+    static final int FLASH_OFF = 0, FLASH_AUTO = 1, FLASH_ON = 2;
     static final int REQUEST = 71;
     private final Activity activity;
     private final HandlerThread thread = new HandlerThread("camera-frames");
@@ -825,11 +828,26 @@ final class CameraLink implements Closeable {
         final int opened = generation;
         long triggerFrame = Long.MAX_VALUE;
         int more;  // shutter presses while it settled: each one its own still
+        /** The AE mode that fires the flash, from the setting when the shutter was pressed, or null. */
+        final Integer flash = flashMode();
 
         Shot(Client client) { this.client = client; }
     }
 
     private static final long SETTLE_MS = 900;
+    /** A flash shot meters with a pre-flash first: give it longer. */
+    private static final long FLASH_SETTLE_MS = 2500;
+
+    /** The AE mode for the flash setting, or null: off, no flash on this camera, or a mode it lacks. */
+    private Integer flashMode() {
+        CameraCharacteristics info = cameraInfo;
+        if (info == null || !Boolean.TRUE.equals(info.get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) return null;
+        int setting = activity.getSharedPreferences("panel", Context.MODE_PRIVATE).getInt(FLASH, FLASH_OFF);
+        int mode = setting == FLASH_AUTO ? CameraMetadata.CONTROL_AE_MODE_ON_AUTO_FLASH
+                : setting == FLASH_ON ? CameraMetadata.CONTROL_AE_MODE_ON_ALWAYS_FLASH : -1;
+        if (mode < 0 || !has(info.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES), mode)) return null;
+        return mode;
+    }
 
     private void captureStill(Client client) {
         if (current != client || activeClient != client || session == null) return;
@@ -841,17 +859,25 @@ final class CameraLink implements Closeable {
             CaptureRequest.Builder trigger = builder(CameraDevice.TEMPLATE_PREVIEW, reader.getSurface());
             if (focuses()) trigger.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START);
             trigger.set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, CameraMetadata.CONTROL_AE_PRECAPTURE_TRIGGER_START);
+            // A flash shot keeps the same AE mode from the pre-flash metering to the still.
+            CaptureRequest waiting = previewRequest;
+            if (s.flash != null) {
+                trigger.set(CaptureRequest.CONTROL_AE_MODE, s.flash);
+                CaptureRequest.Builder flashPreview = builder(CameraDevice.TEMPLATE_PREVIEW, reader.getSurface());
+                flashPreview.set(CaptureRequest.CONTROL_AE_MODE, s.flash);
+                waiting = flashPreview.build();
+            }
             session.capture(trigger.build(), new CameraCaptureSession.CaptureCallback() {
                 @Override public void onCaptureCompleted(CameraCaptureSession cs, CaptureRequest req, TotalCaptureResult r) {
                     if (shot == s) s.triggerFrame = r.getFrameNumber();
                 }
             }, handler);
-            session.setRepeatingRequest(previewRequest, new CameraCaptureSession.CaptureCallback() {
+            session.setRepeatingRequest(waiting, new CameraCaptureSession.CaptureCallback() {
                 @Override public void onCaptureCompleted(CameraCaptureSession cs, CaptureRequest req, TotalCaptureResult r) {
                     if (shot == s && r.getFrameNumber() > s.triggerFrame && settled(r)) take(s);
                 }
             }, handler);
-            handler.postDelayed(() -> take(s), SETTLE_MS);
+            handler.postDelayed(() -> take(s), s.flash != null ? FLASH_SETTLE_MS : SETTLE_MS);
         } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
             shot = null;
             lose();
@@ -879,17 +905,33 @@ final class CameraLink implements Closeable {
         if (s.opened != generation || current != client || activeClient != client || session == null || stillReader == null)
             return;
         try {
-            if (previewRequest != null) session.setRepeatingRequest(previewRequest, stats, handler);
+            // Without the flash, the preview goes back first. With it, the preview keeps the
+            // flash's AE mode until the stills are taken, then goes back.
+            if (previewRequest != null && s.flash == null) session.setRepeatingRequest(previewRequest, stats, handler);
             CaptureRequest.Builder still = builder(CameraDevice.TEMPLATE_STILL_CAPTURE, stillReader.getSurface());
             highQuality(still);
+            if (s.flash != null) still.set(CaptureRequest.CONTROL_AE_MODE, s.flash);
             CaptureRequest request = still.build();
+            final int stills = s.more + 1;
             CameraCaptureSession.CaptureCallback failed = new CameraCaptureSession.CaptureCallback() {
+                int done;
+                @Override public void onCaptureCompleted(CameraCaptureSession cs, CaptureRequest req, TotalCaptureResult r) {
+                    finished();
+                }
                 @Override public void onCaptureFailed(CameraCaptureSession cs, CaptureRequest req,
                                                       CaptureFailure failure) {
                     if (!paused && !lost) disconnect(client.socket);
+                    finished();
+                }
+                private void finished() {
+                    if (s.flash == null || ++done < stills) return;
+                    if (s.opened != generation || session == null || previewRequest == null || shot != null) return;
+                    try {
+                        session.setRepeatingRequest(previewRequest, stats, handler);
+                    } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) { lose(); }
                 }
             };
-            for (int i = 0; i <= s.more; i++) session.capture(request, failed, handler);
+            for (int i = 0; i < stills; i++) session.capture(request, failed, handler);
             if (focuses() && previewRequest != null) {  // back to continuous focus
                 CaptureRequest.Builder cancel = builder(CameraDevice.TEMPLATE_PREVIEW, reader.getSurface());
                 cancel.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL);

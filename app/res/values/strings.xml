@@ -227,6 +227,10 @@
     <string name="camera_permission_off">Allow camera access in Isla’s Android app settings.</string>
     <string name="camera_wide">Prefer ultra wide</string>
     <string name="camera_wide_detail">Use the widest view when the iPhone rear camera next opens. The zoom labels in iOS stay the same.</string>
+    <string name="camera_flash">Photo flash</string>
+    <string name="camera_flash_off">Off</string>
+    <string name="camera_flash_auto">Automatic</string>
+    <string name="camera_flash_on">Always</string>
     <string name="settings_pip">Picture-in-picture</string>
     <string name="settings_pip_on">Show the %1$s in a small window when you go Home on Android</string>
     <string name="stop_on_remove">Shut down iOS on swipe</string>

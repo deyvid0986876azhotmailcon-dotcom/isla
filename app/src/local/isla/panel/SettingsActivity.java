@@ -518,6 +518,15 @@ public final class SettingsActivity extends Activity {
                 ui.switchRow(guest, getString(R.string.camera_wide), getString(R.string.camera_wide_detail),
                         prefs.getBoolean(CameraLink.PREFER_WIDE, false),
                         (button, checked) -> prefs.edit().putBoolean(CameraLink.PREFER_WIDE, checked).apply());
+            // Isla: the flash for photos, since iOS's own flash button does not reach Android.
+            String[] flashLabels = {getString(R.string.camera_flash_off), getString(R.string.camera_flash_auto),
+                    getString(R.string.camera_flash_on)};
+            int flash = Math.max(0, Math.min(flashLabels.length - 1, prefs.getInt(CameraLink.FLASH, CameraLink.FLASH_OFF)));
+            row(guest, getString(R.string.camera_flash), flashLabels[flash], v ->
+                    ui.choose(getString(R.string.camera_flash), flashLabels, flash, which -> {
+                        prefs.edit().putInt(CameraLink.FLASH, which).apply();
+                        render();
+                    }));
             row(guest, getString(R.string.clip_title), getString(R.string.clip_detail), v -> GuestClipboard.menu(this));
             boolean optedIn = MicLink.optedIn(this);
             micEnabled = MicLink.enabled(this);
