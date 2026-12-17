@@ -203,6 +203,8 @@ final class VideoEncoderLink implements Closeable {
         private byte[] luma, chroma, bytes = new byte[1 << 20];
         private byte[] sps, pps, sentSps, sentPps;
         private long lastPts = Long.MIN_VALUE, frames, encodedBytes;
+        /** Isla: where a frame's time goes, logged when the stream ends (nanoseconds, guest's in its units). */
+        private long idleNs, readNs, fillNs, inputNs, outputNs, guestLock, guestSend, guestWait, guestTimed;
         private boolean semiPlanar;
 
         Session(MediaCodecInfo info) { this.info = info; }
@@ -239,7 +241,9 @@ final class VideoEncoderLink implements Closeable {
             luma = new byte[width * height];
             chroma = new byte[width * height / 2];
             long started = SystemClock.elapsedRealtime();
-            if (recording.getAndIncrement() == 0) CameraLink.recording(true);
+            // A video's 16:9, not a Live Photo's 4:3 movie: that one runs all the while Camera shows photos.
+            boolean video = Math.abs(width * 9 - height * 16) <= 32;
+            if (video && recording.getAndIncrement() == 0) CameraLink.recording(true);
             try {
                 reply.writeInt(0);
                 reply.flush();
@@ -248,9 +252,11 @@ final class VideoEncoderLink implements Closeable {
                 input.events = (short) OsConstants.POLLIN;
                 StructPollfd[] poll = {input};
                 while (!closed) {
+                    long idle = System.nanoTime();
                     // Only the wait between two requests may be long.
                     if (in.available() == 0 && (Os.poll(poll, PAUSE_MS) == 0 || closed)) return;
                     int kind = in.readInt();
+                    if (frames > 0) idleNs += System.nanoTime() - idle;
                     if (kind == FRAME) frame();
                     else if (kind == COMPLETE) complete();
                     else throw new IOException("Bad video encoder message " + kind);
@@ -258,12 +264,20 @@ final class VideoEncoderLink implements Closeable {
                     reply.flush();
                 }
             } finally {
-                if (recording.decrementAndGet() == 0) CameraLink.recording(false);
+                if (video && recording.decrementAndGet() == 0) CameraLink.recording(false);
                 try { codec.stop(); } catch (RuntimeException ignored) {}
                 codec.release();
                 long ms = SystemClock.elapsedRealtime() - started;
                 Log.i(TAG, "AVC " + width + "x" + height + " frames=" + frames + " bytes=" + encodedBytes
                         + " in " + ms + " ms");
+                if (frames > 0) {
+                    double n = frames, g = Math.max(guestTimed, 1);
+                    Log.i(TAG, String.format(java.util.Locale.ROOT,
+                            "AVC per frame: iOS lock %.1f ms, copy and send %.1f ms, reply wait %.1f ms;"
+                            + " Android idle %.1f ms, read %.1f ms, fill %.1f ms, input wait %.1f ms, output wait %.1f ms",
+                            guestLock / 10.0 / g, guestSend / 10.0 / g, guestWait / 2.0 / g,
+                            idleNs / 1e6 / n, readNs / 1e6 / n, fillNs / 1e6 / n, inputNs / 1e6 / n, outputNs / 1e6 / n));
+                }
             }
         }
 
@@ -328,8 +342,17 @@ final class VideoEncoderLink implements Closeable {
             int tag = in.readInt();
             int flags = in.readInt();
             long pts = ((long) in.readInt() << 32) | (in.readInt() & 0xffffffffL);
+            long t0 = System.nanoTime();
             in.readFully(luma);
             in.readFully(chroma);
+            long t1 = System.nanoTime();
+            readNs += t1 - t0;
+            if (frames > 0 && (flags >>> 4) != 0) {  // the guest's timings of the frame before
+                guestLock += (flags >>> 4) & 0x3ff;
+                guestSend += (flags >>> 14) & 0x3ff;
+                guestWait += flags >>> 24;
+                guestTimed++;
+            }
             if (pts <= lastPts) pts = lastPts + 1; // the encoder wants rising times
             lastPts = pts;
             if ((flags & 1) != 0) {
@@ -344,12 +367,17 @@ final class VideoEncoderLink implements Closeable {
                 if (closed || SystemClock.elapsedRealtime() >= deadline)
                     throw new IOException("No encoder input buffer");
             }
+            long t2 = System.nanoTime();
+            inputNs += t2 - t1;
             int size = fill(index);
             codec.queueInputBuffer(index, 0, size, pts, 0);
+            long t3 = System.nanoTime();
+            fillNs += t3 - t2;
             pending.addLast(new long[]{pts, tag});
             // Keep a few frames in flight; hand back whatever is ready.
             long wait = pending.size() > 3 ? 30000 : 0;
             while (receive(wait)) wait = 0;
+            outputNs += System.nanoTime() - t3;
         }
 
         private void complete() throws IOException {

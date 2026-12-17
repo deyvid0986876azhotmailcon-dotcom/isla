@@ -128,6 +128,8 @@ struct Api {
   // Optional: a missing key only means its default.
   Ref *kAverageBitRate, *kExpectedFrameRate, *kMaxKeyFrameInterval, *kMaxKeyFrameIntervalDuration;
   Ref *kProfileLevel, *kForceKeyFrame;
+  // Optional: the encoder's timings for Android's log (zero without it).
+  uint64_t (*clock_gettime_nsec_np)(int);
 
   bool load() {
 #define RESOLVE(fn) \
@@ -188,6 +190,7 @@ struct Api {
     kMaxKeyFrameIntervalDuration = symbol<Ref*>("kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration");
     kProfileLevel = symbol<Ref*>("kVTCompressionPropertyKey_ProfileLevel");
     kForceKeyFrame = symbol<Ref*>("kVTEncodeFrameOptionKey_ForceKeyFrame");
+    clock_gettime_nsec_np = symbol<decltype(clock_gettime_nsec_np)>("clock_gettime_nsec_np");
     return *kCFBooleanTrue && *kCFBooleanFalse && *kCVPixelBufferPixelFormatTypeKey &&
            *kCMSampleAttachmentKey_NotSync && *kCMSampleAttachmentKey_DependsOnOthers;
   }
@@ -224,6 +227,8 @@ struct Encoder {
   bool stopped, changingFd, busy, configured, fallback, broken;
   unsigned width, height, submitted, inFlight;
   long long lastMicros;
+  // The last frame's timings, told with the next (frame header flags): lock, copy and send, reply.
+  uint64_t lockNs, sendNs, waitNs;
   uint8_t *chunk, *sps, *pps;
   Size spsSize, ppsSize;
   Pending pending[kCapacity];
@@ -344,8 +349,11 @@ struct Encoder {
   // Tight NV12 rows: plane 0 is the luma, plane 1 the interleaved chroma.
   bool sendImage(Ref image) {
     if (api.CVPixelBufferGetPlaneCount(image) != 2 || api.CVPixelBufferGetWidth(image) != width ||
-        api.CVPixelBufferGetHeight(image) != height || api.CVPixelBufferLockBaseAddress(image, 1))  // read-only
+        api.CVPixelBufferGetHeight(image) != height)
       return false;
+    uint64_t start = now();
+    if (api.CVPixelBufferLockBaseAddress(image, 1)) return false;  // read-only
+    lockNs = now() - start;
     bool ok = true;
     for (Size plane = 0; plane < 2 && ok; plane++) {
       const uint8_t* src = api.CVPixelBufferGetBaseAddressOfPlane(image, plane);
@@ -483,6 +491,14 @@ struct Encoder {
     out.count = 0;
   }
 
+  uint64_t now() { return api.clock_gettime_nsec_np ? api.clock_gettime_nsec_np(8) : 0; }  // CLOCK_UPTIME_RAW
+
+  // Bits 4-13: lock, 14-23: copy and send, in 0.1 ms; 24-31: Android's reply, in 0.5 ms.
+  static unsigned field(uint64_t ns, uint64_t unit, unsigned bits) {
+    uint64_t v = ns / unit, most = (1u << bits) - 1;
+    return unsigned(v < most ? v : most);
+  }
+
   static long long micros(const Time* t) {
     if (!t || !(t->flags & 1) || t->timescale <= 0) return -1;
     long long whole = t->value / t->timescale, part = t->value % t->timescale;
@@ -506,12 +522,20 @@ struct Encoder {
     Time none{};
     slot = {token, pts ? *pts : none, duration ? *duration : none, tag};
     ++inFlight;
+    flags |= field(lockNs, 100000, 10) << 4 | field(sendNs > lockNs ? sendNs - lockNs : 0, 100000, 10) << 14 |
+             field(waitNs, 500000, 8) << 24;
     uint32_t header[5] = {kFrame, tag, flags, uint32_t(uint64_t(at) >> 32), uint32_t(at)};
     for (auto& word : header) word = __builtin_bswap32(word);
-    if (!writeAll(header, sizeof header) || !sendImage(image) || !receive(out)) {
+    uint64_t start = now();
+    lockNs = 0;
+    bool sent = writeAll(header, sizeof header) && sendImage(image);
+    uint64_t done = now();
+    if (!sent || !receive(out)) {
       fail(out);
       return kMalfunction;
     }
+    sendNs = done - start;
+    waitNs = now() - done;
     async = pending[tag % kCapacity].tag == tag;
     return 0;
   }

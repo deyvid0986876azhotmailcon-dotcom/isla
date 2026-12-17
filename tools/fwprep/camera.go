@@ -194,8 +194,10 @@ func configureCameraProfile(source []byte, lenses map[string]cameraLens) ([]byte
 		}
 		format := fmt.Sprintf("%dx%d", lens.Width, lens.Height)
 		video := format
+		// Isla: Live Photos (Iris) record their movie with Android's encoder (kernel/avcenc.cpp).
 		formats := map[string]any{"Common": map[string]any{}, format: map[string]any{
-			"Width": lens.Width, "Height": lens.Height, "CaptureStreamFormat": format, "MaxFrameRateOverride": 30}}
+			"Width": lens.Width, "Height": lens.Height, "CaptureStreamFormat": format, "MaxFrameRateOverride": 30,
+			"IrisSupported": true}}
 		if lens.Width >= 1280 && lens.Height >= 720 {
 			video = "720p30"
 			formats[video] = map[string]any{"Width": 1280, "Height": 720, "CaptureStreamFormat": format, "MaxFrameRateOverride": 30}
