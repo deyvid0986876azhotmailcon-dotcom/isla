@@ -212,8 +212,9 @@
     <string name="settings_nav_bar">Android navigation bar</string>
     <string name="settings_nav_bar_on">Kept shown below the screen, so a swipe up from the bottom edge always reaches iOS</string>
     <string name="settings_nav_bar_off">Hidden; a swipe from the bottom edge can bring it back</string>
+    <string name="settings_nav_bar_locked">Hidden while Stay in iOS is on: Home and recent apps are blocked then</string>
     <string name="settings_lock_in">Stay in iOS</string>
-    <string name="settings_lock_in_on">While iOS runs, Android\'s Home, recent apps and notifications are blocked. To leave, power off iOS (in an emergency: swipe up from the bottom and hold)</string>
+    <string name="settings_lock_in_on">While iOS runs, Android\'s Home, recent apps and notifications are blocked. To leave, power off iOS: hold both volume buttons (in an emergency: swipe up from the bottom and hold)</string>
     <string name="settings_lock_in_off">Android\'s gestures work as usual in the app</string>
     <string name="settings_status_room">Room for Android\'s status bar swipe</string>
     <string name="settings_status_room_on">A strip at the top is left to Android, so swipes and taps at iOS\'s top edge are less likely to be taken by Android</string>

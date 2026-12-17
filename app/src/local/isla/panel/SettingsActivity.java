@@ -364,8 +364,10 @@ public final class SettingsActivity extends Activity {
         if (current == Device.PHONE && android.os.Build.VERSION.SDK_INT >= 30) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             boolean on = prefs.getBoolean(MainActivity.NAV_BAR, MainActivity.NAV_BAR_DEFAULT);
+            boolean shutIn = prefs.getBoolean(MainActivity.LOCK_IN, MainActivity.LOCK_IN_DEFAULT);
             ui.switchRow(g, getString(R.string.settings_nav_bar),
-                    getString(on ? R.string.settings_nav_bar_on : R.string.settings_nav_bar_off), on,
+                    getString(shutIn ? R.string.settings_nav_bar_locked
+                            : on ? R.string.settings_nav_bar_on : R.string.settings_nav_bar_off), on,
                     (button, checked) -> {
                         prefs.edit().putBoolean(MainActivity.NAV_BAR, checked).apply();
                         button.post(this::render);

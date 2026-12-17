@@ -511,8 +511,12 @@ public final class MainActivity extends Activity {
      * reveal Android's bar instead (three-button navigation, or gestures on some devices).
      */
     private boolean keepsNavigationBar() {
-        return Build.VERSION.SDK_INT >= 30 && Device.current(this) == Device.PHONE
-                && getSharedPreferences("panel", MODE_PRIVATE).getBoolean(NAV_BAR, NAV_BAR_DEFAULT);
+        if (Build.VERSION.SDK_INT < 30 || Device.current(this) != Device.PHONE) return false;
+        android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
+        // Isla: shut in (LOCK_IN), the bar has nothing to do, Home and Recents being out of reach:
+        // iOS takes its room, and a swipe from the bottom edge only shows it for a moment.
+        if (prefs.getBoolean(LOCK_IN, LOCK_IN_DEFAULT)) return false;
+        return prefs.getBoolean(NAV_BAR, NAV_BAR_DEFAULT);
     }
 
     /** The panel in a container padded by the navigation bar while it is kept shown. */
