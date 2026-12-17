@@ -200,13 +200,24 @@ func configureCameraProfile(source []byte, lenses map[string]cameraLens) ([]byte
 			video = "720p30"
 			formats[video] = map[string]any{"Width": 1280, "Height": 720, "CaptureStreamFormat": format, "MaxFrameRateOverride": 30}
 		}
+		// Isla: 1080p, recorded by Android's encoder (kernel/avcenc.cpp). The bridge's
+		// preview is 1920x1440 where the camera allows it: a 16:9 crop with no scaling.
+		hd := video
+		if lens.Width >= 1920 && lens.Height >= 1080 {
+			hd = "1080p30"
+			formats[hd] = map[string]any{"Width": 1920, "Height": 1080, "CaptureStreamFormat": format, "MaxFrameRateOverride": 30}
+		}
 		for p := range presets {
 			if p == "Common" {
 				continue
 			}
 			f := video
-			if strings.Contains(p, "Photo") {
+			switch {
+			case strings.Contains(p, "Photo"):
 				f = format
+			case strings.HasSuffix(p, "1920x1080") || strings.HasSuffix(p, "3840x2160") ||
+				strings.HasSuffix(p, "PresetHigh") || strings.HasSuffix(p, "PresetHigh60"):
+				f = hd
 			}
 			presets[p] = map[string]any{"DeviceFormat": f, "MinFrameRate": 15, "MaxFrameRate": 30}
 		}

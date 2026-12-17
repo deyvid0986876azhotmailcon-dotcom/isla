@@ -8,11 +8,10 @@ import android.app.ActivityManager;
 import android.content.pm.PackageManager;
 import android.graphics.ImageFormat;
 import android.hardware.camera2.*;
+import android.hardware.camera2.params.OutputConfiguration;
+import android.hardware.camera2.params.SessionConfiguration;
 import android.hardware.camera2.params.StreamConfigurationMap;
-import android.hardware.display.DisplayManager;
 import android.content.Context;
-import android.view.Display;
-import android.util.DisplayMetrics;
 import android.util.Size;
 import android.util.SizeF;
 import android.media.Image;
@@ -24,6 +23,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Log;
+import android.util.Range;
 import android.view.Surface;
 import java.io.Closeable;
 import java.io.File;
@@ -33,7 +33,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 import org.json.JSONException;
@@ -107,6 +110,16 @@ final class CameraLink implements Closeable {
     /** Isla: a still waiting for focus and exposure to settle (Shot), or null. Camera handler only. */
     private Shot shot;
     private static boolean extensionsLogged;
+    /** Isla: the link of the activity in sight, for the video encoder's recording(). */
+    private static volatile CameraLink live;
+    /** Isla: Android's encoder records (VideoEncoderLink): the preview holds 30 frames a second. Camera handler only. */
+    private boolean recording;
+    /** Isla: preview frames the camera gave while the last one was still on its way (camera handler only). */
+    private int busyFrames;
+    private long copyNanos;
+    private final AtomicInteger sentFrames = new AtomicInteger();
+    private final AtomicLong sendNanos = new AtomicLong();
+    private final PreviewStats stats = new PreviewStats();
 
     CameraLink(Activity activity) throws IOException {
         this.activity = activity;
@@ -122,6 +135,7 @@ final class CameraLink implements Closeable {
         socketThread.start();
         sender = new Handler(socketThread.getLooper());
         new Thread(this::serve, "camera-link").start();
+        live = this;
     }
 
     private void serve() {
@@ -279,30 +293,52 @@ final class CameraLink implements Closeable {
         return map == null ? null : map.getOutputSizes(ImageFormat.YUV_420_888);
     }
 
+    /**
+     * Isla: the largest preview to try first: 1920x1440 gives 1080p video its 16:9 crop without
+     * scaling up (tools/fwprep/camera.go). Each frame is copied, sent through the socket and
+     * converted by the guest, so a smaller one follows where the camera does not take it beside
+     * the still stream. files/camera.preview (WxH, as 960x720) caps it.
+     */
+    private static final int[][] PREVIEW_CAPS = {{1920, 1440}, {1440, 1080}, {1280, 720}};
+    /** Camera2 guarantees PREVIEW beside maximum YUV up to the display's size and 1080p. */
+    private static final long GUARANTEED_AREA = 1920L * 1080;
+
+    /** The previews to try, the best first; the first is what a guest that has none is told. */
+    private static List<Size> previewSizes(Context context, Size[] sizes) {
+        List<int[]> caps = new ArrayList<>();
+        int[] cap = previewCap(context);
+        if (cap != null) caps.add(cap);
+        for (int[] c : PREVIEW_CAPS)
+            if (cap == null || (long) c[0] * c[1] < (long) cap[0] * cap[1]) caps.add(c);
+        // 8 GB phones keep 720p: a larger preview is their still too (stillStream).
+        if (cap == null && constrainedMemory(context)) caps = caps.subList(caps.size() - 1, caps.size());
+        List<Size> found = new ArrayList<>();
+        for (int[] c : caps) {
+            Size size = selectSize(sizes, c[0], c[1]);
+            if (size != null && !found.contains(size)) found.add(size);
+        }
+        return found;
+    }
+
     private static Size previewSize(Context context, Size[] sizes) {
-        int w = 0, h = 0;
-        DisplayManager dm = context.getSystemService(DisplayManager.class);
-        Display display = dm == null ? null : dm.getDisplay(Display.DEFAULT_DISPLAY);
-        if (display != null) {
-            Display.Mode mode = display.getMode();
-            w = mode.getPhysicalWidth();
-            h = mode.getPhysicalHeight();
+        List<Size> found = previewSizes(context, sizes);
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    /** files/camera.preview: the largest preview, as WxH, or null. */
+    private static int[] previewCap(Context context) {
+        File file = new File(Kernel.home(context), "camera.preview");
+        if (!file.isFile() || file.length() > 32) return null;
+        try {
+            String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
+                    java.nio.charset.StandardCharsets.US_ASCII).trim();
+            String[] wh = text.split("x");
+            int w = Integer.parseInt(wh[0]), h = Integer.parseInt(wh[1]);
+            if (wh.length == 2 && w >= 320 && h >= 240 && w <= 4096 && h <= 4096) return new int[]{Math.max(w, h), Math.min(w, h)};
+        } catch (IOException | RuntimeException e) {
+            Log.w("iDroidCamera", "files/camera.preview is not WxH", e);
         }
-        if (w <= 0 || h <= 0) {
-            DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-            w = metrics.widthPixels;
-            h = metrics.heightPixels;
-        }
-        if (w <= 0 || h <= 0) {
-            w = 1920;
-            h = 1080;
-        }
-        // Camera2 PREVIEW is bounded by the display and 1080p when paired with maximum YUV.
-        // Isla: 720p. iOS draws at 2x here (780 pixels across), so the preview needs no more,
-        // and each frame is copied, sent through the socket and converted by the guest's
-        // compositor: 960x720 is less than half of 1440x1080's work and latency.
-        return selectSize(sizes, Math.min(1280, Math.max(w, h)),
-                          Math.min(720, Math.min(w, h)));
+        return null;
     }
 
     private static boolean constrainedMemory(Context context) {
@@ -515,6 +551,8 @@ final class CameraLink implements Closeable {
             builder.set(CaptureRequest.SCALER_ROTATE_AND_CROP, cameraRotation);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && zoomRatio != null)
             builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio);
+        Range<Integer> steady = recording && template == CameraDevice.TEMPLATE_PREVIEW ? recordingRange() : null;
+        if (steady != null) builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, steady);
         builder.addTarget(target);
         return builder;
     }
@@ -524,16 +562,35 @@ final class CameraLink implements Closeable {
             OutputStream out = client.socket.getOutputStream();
             // A display mode that changed meanwhile would choose other sizes than the guest has.
             Size still = client.sentStill != null ? client.sentStill : stillSize(activity, info, sizes);
-            Size preview = client.sentPreview != null ? client.sentPreview : previewSize(activity, sizes);
-            if (preview == null) preview = still;
-            reader = makeReader(client, out, preview, preview, 0);
-            stillGuest = preview;
-            if (!still.equals(preview)) {
-                // Isla: the camera's largest still where the guest's is that scaled down.
-                Size stream = stillStream(activity, info, sizes);
-                if (stream == null || !guestStill(stream).equals(still)) stream = still;
-                stillReader = makeReader(client, out, stream, still, 1);
-                stillGuest = still;
+            List<Size> previews = new ArrayList<>();
+            if (client.sentPreview != null) previews.add(client.sentPreview);
+            else previews.addAll(previewSizes(activity, sizes));
+            if (previews.isEmpty()) previews.add(still);
+            for (int i = 0; ; i++) {
+                Size preview = previews.get(i);
+                reader = makeReader(client, out, preview, preview, 0);
+                stillGuest = preview;
+                if (!still.equals(preview)) {
+                    // Isla: the camera's largest still where the guest's is that scaled down.
+                    if (stillReader == null) {
+                        Size stream = stillStream(activity, info, sizes);
+                        if (stream == null || !guestStill(stream).equals(still)) stream = still;
+                        stillReader = makeReader(client, out, stream, still, 1);
+                    }
+                    stillGuest = still;
+                } else if (stillReader != null) {
+                    stillReader.close();
+                    stillReader = null;
+                }
+                if (i + 1 >= previews.size()) break;
+                // Isla: a preview larger than Camera2 guarantees only where the camera says it takes it.
+                Boolean takes = takes();
+                if (Boolean.TRUE.equals(takes) || (takes == null && (long) preview.getWidth() * preview.getHeight() <= GUARANTEED_AREA))
+                    break;
+                Log.i("iDroidCamera", "preview " + preview + (takes == null ? " not known to work" : " not taken")
+                      + (stillReader != null ? " beside still " + stillReader.getWidth() + "x" + stillReader.getHeight() : ""));
+                reader.close();
+                reader = null;
             }
             try { configureSession(client); }
             catch (IllegalArgumentException e) { retryPreviewOnly(client); }
@@ -542,6 +599,24 @@ final class CameraLink implements Closeable {
             // The camera went while it was being set up, or the guest's end failed.
             if (e instanceof CameraAccessException || e instanceof IllegalStateException) lose();
             else disconnect(client.socket);
+        }
+    }
+
+    /** Isla: whether the camera takes the preview and still streams together, or null where it cannot tell. */
+    private Boolean takes() throws CameraAccessException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null;
+        List<OutputConfiguration> outputs = new ArrayList<>();
+        outputs.add(new OutputConfiguration(reader.getSurface()));
+        if (stillReader != null) outputs.add(new OutputConfiguration(stillReader.getSurface()));
+        SessionConfiguration config = new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outputs,
+                Runnable::run, new CameraCaptureSession.StateCallback() {
+                    @Override public void onConfigured(CameraCaptureSession unused) {}
+                    @Override public void onConfigureFailed(CameraCaptureSession unused) {}
+                });
+        try {
+            return camera.isSessionConfigurationSupported(config);
+        } catch (UnsupportedOperationException | IllegalArgumentException e) {
+            return null;
         }
     }
 
@@ -575,7 +650,8 @@ final class CameraLink implements Closeable {
                              ? " from " + stillReader.getWidth() + "x" + stillReader.getHeight() : "")
                           + " copy rotation " + copyRotation + (zoomRatio == null ? "" : " zoom " + zoomRatio));
                     previewRequest = preview;
-                    configured.setRepeatingRequest(preview, null, handler);
+                    stats.reset();
+                    configured.setRepeatingRequest(preview, stats, handler);
                 } catch (CameraAccessException | IllegalStateException e) { lose(); }
                 catch (IOException e) { disconnect(client.socket); }
             }
@@ -622,8 +698,10 @@ final class CameraLink implements Closeable {
                 if (sending && tag == 1) return;
                 try (Image image = tag == 1 ? source.acquireNextImage() : source.acquireLatestImage()) {
                     // Always drain preview buffers, even while the guest is busy consuming the last frame.
+                    if (image != null && sending && tag == 0) busyFrames++;
                     if (image == null || sending) return;
                     retries = errors = 0;
+                    long copyStart = System.nanoTime();
                     header.putLong(1, image.getTimestamp());
                     Image.Plane[] planes = image.getPlanes();
                     Image.Plane y = planes[0], u = planes[1], v = planes[2];
@@ -632,6 +710,7 @@ final class CameraLink implements Closeable {
                             u.getBuffer(), u.getRowStride(), u.getPixelStride(),
                             v.getBuffer(), v.getRowStride(), v.getPixelStride());
                     if (tag == 0) {
+                        copyNanos += System.nanoTime() - copyStart;
                         frame[0] = 0;
                         if (client.pendingPreviewShots > 0) {
                             frame[0] = 1;
@@ -647,8 +726,13 @@ final class CameraLink implements Closeable {
                         Log.i("iDroidCamera", "still " + wholeW + "x" + wholeH + " scaled to " + guestW + "x" + guestH
                               + " in " + (android.os.SystemClock.elapsedRealtime() - start) + " ms");
                     }
+                    long sendStart = System.nanoTime();
                     try { out.write(frame); }
                     catch (IOException e) { disconnect(client.socket); }
+                    if (tag == 0) {
+                        sendNanos.addAndGet(System.nanoTime() - sendStart);
+                        sentFrames.incrementAndGet();
+                    }
                     handler.post(() -> {
                         sending = false;
                         if (tag == 1) onImageAvailable(source);
@@ -657,6 +741,78 @@ final class CameraLink implements Closeable {
             }
         }, handler);
         return images;
+    }
+
+    /**
+     * Isla: what the preview did, logged every 5 s: frames from the camera and sent to iOS, their
+     * exposure and frame time (a dark room lengthens both), and the time to copy and send one.
+     */
+    private final class PreviewStats extends CameraCaptureSession.CaptureCallback {
+        private long since, exposure, duration;
+        private int frames;
+
+        void reset() {  // camera handler
+            since = frames = 0;
+            exposure = duration = 0;
+            busyFrames = 0;
+            copyNanos = 0;
+            sentFrames.set(0);
+            sendNanos.set(0);
+        }
+
+        @Override public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest req, TotalCaptureResult r) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (since == 0) since = now;
+            frames++;
+            Long e = r.get(CaptureResult.SENSOR_EXPOSURE_TIME), d = r.get(CaptureResult.SENSOR_FRAME_DURATION);
+            if (e != null) exposure += e;
+            if (d != null) duration += d;
+            if (now - since < 5000) return;
+            float seconds = (now - since) / 1000f;
+            int sent = sentFrames.getAndSet(0);
+            ImageReader preview = reader;
+            Log.i("iDroidCamera", String.format(Locale.ROOT,
+                    "preview %s: %.1f fps from the camera, %.1f sent, %d while busy; exposure %.1f ms, frame %.1f ms,"
+                    + " range %s%s; copy %.1f ms, send %.1f ms",
+                    preview == null ? "-" : preview.getWidth() + "x" + preview.getHeight(),
+                    frames / seconds, sent / seconds, busyFrames, exposure / 1e6 / frames, duration / 1e6 / frames,
+                    r.get(CaptureResult.CONTROL_AE_TARGET_FPS_RANGE), recording ? " recording" : "",
+                    sent == 0 ? 0 : copyNanos / 1e6 / sent, sent == 0 ? 0 : sendNanos.getAndSet(0) / 1e6 / sent));
+            since = now;
+            frames = busyFrames = 0;
+            exposure = duration = copyNanos = 0;
+            sendNanos.set(0);
+        }
+    }
+
+    /** Isla: Android's encoder started or stopped recording (VideoEncoderLink). */
+    static void recording(boolean on) {
+        CameraLink link = live;
+        if (link != null && !link.closed) link.handler.post(() -> link.setRecording(on));
+    }
+
+    private void setRecording(boolean on) {
+        if (recording == on) return;
+        recording = on;
+        if (session == null || previewRequest == null || reader == null) return;
+        try {
+            previewRequest = request(CameraDevice.TEMPLATE_PREVIEW, reader.getSurface());
+            // A still settling focus and exposure gives the preview back when it is taken (take).
+            if (shot == null) session.setRepeatingRequest(previewRequest, stats, handler);
+            Log.i("iDroidCamera", (on ? "recording: preview at " + recordingRange() : "recording ended: preview as the camera likes")
+                  + " frames a second");
+        } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) { lose(); }
+    }
+
+    /** Isla: the steadiest range that reaches 30 frames a second, as a phone records video; null for none. */
+    private Range<Integer> recordingRange() {
+        CameraCharacteristics info = cameraInfo;
+        Range<Integer>[] ranges = info == null ? null : info.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+        Range<Integer> best = null;
+        if (ranges != null)
+            for (Range<Integer> r : ranges)
+                if (r.getUpper() == 30 && (best == null || r.getLower() > best.getLower())) best = r;
+        return best;
     }
 
     /**
@@ -723,7 +879,7 @@ final class CameraLink implements Closeable {
         if (s.opened != generation || current != client || activeClient != client || session == null || stillReader == null)
             return;
         try {
-            if (previewRequest != null) session.setRepeatingRequest(previewRequest, null, handler);
+            if (previewRequest != null) session.setRepeatingRequest(previewRequest, stats, handler);
             CaptureRequest.Builder still = builder(CameraDevice.TEMPLATE_STILL_CAPTURE, stillReader.getSurface());
             highQuality(still);
             CaptureRequest request = still.build();
@@ -849,6 +1005,7 @@ final class CameraLink implements Closeable {
             peer = current;
             current = null;
         }
+        if (live == this) live = null;
         if (peer != null) disconnect(peer.socket);
         try { listener.close(); } catch (IOException ignored) {}
         try { bound.close(); } catch (IOException ignored) {}

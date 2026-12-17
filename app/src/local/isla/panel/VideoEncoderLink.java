@@ -51,6 +51,8 @@ final class VideoEncoderLink implements Closeable {
     private static final int END = 0, SETS = 1, OUTPUT = 2, LOST = 3;
     private static final int MAX_SESSIONS = 3;
     private static final int PAUSE_MS = 10 * 60 * 1000;
+    /** Isla: streams recording now; while there is one the camera's preview holds 30 frames a second. */
+    private static final java.util.concurrent.atomic.AtomicInteger recording = new java.util.concurrent.atomic.AtomicInteger();
     private final File path;
     private LocalSocket bound; // guarded by this
     private final HashSet<LocalSocket> sessions = new HashSet<>(); // guarded by this
@@ -237,6 +239,7 @@ final class VideoEncoderLink implements Closeable {
             luma = new byte[width * height];
             chroma = new byte[width * height / 2];
             long started = SystemClock.elapsedRealtime();
+            if (recording.getAndIncrement() == 0) CameraLink.recording(true);
             try {
                 reply.writeInt(0);
                 reply.flush();
@@ -255,6 +258,7 @@ final class VideoEncoderLink implements Closeable {
                     reply.flush();
                 }
             } finally {
+                if (recording.decrementAndGet() == 0) CameraLink.recording(false);
                 try { codec.stop(); } catch (RuntimeException ignored) {}
                 codec.release();
                 long ms = SystemClock.elapsedRealtime() - started;
