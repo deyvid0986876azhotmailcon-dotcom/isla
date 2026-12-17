@@ -352,6 +352,8 @@ struct Walk {
   int64_t x0, y0, dxx, dxy, dyx, dyy;
 };
 
+struct Tables;
+
 // One destination plane's copy.
 struct PlaneCopy {
   const Image* s;
@@ -362,6 +364,9 @@ struct PlaneCopy {
   int x0, x1, y0;  // its texels [x0, x1) of rows y0 + row
   Walk walk[2];    // in the source's planes (one for an RGB source)
   bool read[2];    // which source planes it reads
+  const Tables* t;  // an 8-bit copy's tables (yuv8_rows, rgb8_rows), or none (copy_rows)
+  bool plain;       // (yuv8_rows) texel for texel: each row from the source's row
+  bool same;        // (yuv8_rows) and the codes unchanged: the bytes as they are
 };
 
 void copy_rows(void* ctx, int first, int last) {
@@ -422,12 +427,234 @@ void copy_rows(void* ctx, int first, int last) {
   }
 }
 
+// The camera's copies, 8-bit Y'CbCr into 8-bit Y'CbCr or RGB, as copy_rows does them but
+// without its general steps: the bilinear weights of sample() on the bytes themselves, into
+// Y'CbCr through a table for each component, into RGB through the matrix. A code can differ
+// from copy_rows' by one; nothing else does.
+// (Isla: the camera's preview, its video and its photos pass here for every frame, and
+// copy_rows took most of a camera's CPU.)
+struct Tables {
+  uint8_t lut[3][256];  // Y'CbCr to Y'CbCr: each component on its own (the scaler keeps the matrix)
+};
+
+// Bilinear on whole bytes, with sample()'s weights and its hold at the edges: the N bytes of
+// the texel at (fx, fy) (16.16, texel centres on whole numbers), each rounded to a code.
+// (Inside: the caller knows the texel and the ones right and below it lie in the plane.)
+template <int N, bool Inside = false>
+inline void sample8(const Plane& p, int32_t fx, int32_t fy, uint32_t* out) {
+  int x0 = fx >> 16, y0 = fy >> 16;
+  const uint32_t ax = (uint32_t(fx) >> 8) & 0xff, ay = (uint32_t(fy) >> 8) & 0xff;
+  int x1 = x0 + 1, y1 = y0 + 1;
+  if (!Inside) {
+    x1 = std::clamp(x1, 0, p.w - 1), y1 = std::clamp(y1, 0, p.h - 1);
+    x0 = std::clamp(x0, 0, p.w - 1), y0 = std::clamp(y0, 0, p.h - 1);
+  }
+  const uint8_t* r0 = p.p + uint64_t(y0) * p.stride;
+  const uint8_t* r1 = p.p + uint64_t(y1) * p.stride;
+  const uint8_t *q00 = r0 + x0 * N, *q01 = r0 + x1 * N, *q10 = r1 + x0 * N, *q11 = r1 + x1 * N;
+  for (int c = 0; c < N; ++c) {
+    const uint32_t top = q00[c] * (256 - ax) + q01[c] * ax, bottom = q10[c] * (256 - ax) + q11[c] * ax;
+    out[c] = (top * (256 - ay) + bottom * ay + 32768) >> 16;
+  }
+}
+
+// The same in units (as texel() and sample() give them, 0 to 65535), for the colour matrix.
+template <int N, bool Inside = false>
+inline void sample16(const Plane& p, int32_t fx, int32_t fy, uint32_t* out) {
+  int x0 = fx >> 16, y0 = fy >> 16;
+  const uint32_t ax = (uint32_t(fx) >> 8) & 0xff, ay = (uint32_t(fy) >> 8) & 0xff;
+  int x1 = x0 + 1, y1 = y0 + 1;
+  if (!Inside) {
+    x1 = std::clamp(x1, 0, p.w - 1), y1 = std::clamp(y1, 0, p.h - 1);
+    x0 = std::clamp(x0, 0, p.w - 1), y0 = std::clamp(y0, 0, p.h - 1);
+  }
+  const uint8_t* r0 = p.p + uint64_t(y0) * p.stride;
+  const uint8_t* r1 = p.p + uint64_t(y1) * p.stride;
+  const uint8_t *q00 = r0 + x0 * N, *q01 = r0 + x1 * N, *q10 = r1 + x0 * N, *q11 = r1 + x1 * N;
+  for (int c = 0; c < N; ++c) {
+    const uint32_t top = q00[c] * (256 - ax) + q01[c] * ax, bottom = q10[c] * (256 - ax) + q11[c] * ax;
+    const uint32_t v = (top * (256 - ay) + bottom * ay) >> 8;  // the code times 256
+    out[c] = v + (v >> 8);                                     // times 257: a unit
+  }
+}
+
+// Whether a run of n samples from (px, py), (dx, dy) apart, all lie where sample8 needs no hold
+// at the edges: each texel and the ones right of and below it in the plane.
+inline bool inside(const Plane& p, int64_t px, int64_t py, int64_t dx, int64_t dy, int n) {
+  const int64_t ex = px + dx * (n - 1), ey = py + dy * (n - 1);
+  return std::min(px, ex) >= 0 && std::min(py, ey) >= 0 && (std::max(px, ex) >> 16) <= p.w - 2 &&
+         (std::max(py, ey) >> 16) <= p.h - 2;
+}
+
+// Whether one plane's walk reads the source texel for texel: no scaling and no turn, from a
+// whole texel, every texel it reads inside the plane. Its rows are then the source's bytes.
+bool straight(const Walk& w, const Plane& in, int x0, int x1, int y0, int y1) {
+  if (w.dxx != 65536 || w.dyy != 65536 || w.dxy || w.dyx || (w.x0 & 0xffff) || (w.y0 & 0xffff)) return false;
+  const int64_t sx = w.x0 >> 16, sy = w.y0 >> 16;
+  return sx >= 0 && sy >= 0 && sx + (x1 - x0) <= in.w && sy + (y1 - y0) <= in.h;
+}
+
+// Y'CbCr into Y'CbCr, a destination plane from the source's plane of the same kind.
+void yuv8_rows(void* ctx, int first, int last) {
+  const PlaneCopy& c = *static_cast<const PlaneCopy*>(ctx);
+  const Plane& in = c.s->pl[c.plane];
+  const Plane& out = c.d->pl[c.plane];
+  const Walk& w = c.walk[c.plane];
+  const uint8_t* l0 = c.t->lut[c.plane ? 1 : 0];
+  const uint8_t* l1 = c.t->lut[2];
+  for (int row = first; row < last; ++row) {
+    uint8_t* q = out.p + uint64_t(c.y0 + row) * out.stride + uint64_t(c.x0) * out.bpe;
+    int64_t px = w.x0 + w.dyx * row, py = w.y0 + w.dyy * row;
+    const int n = c.x1 - c.x0;
+    if (c.plain) {  // texel for texel: the row's bytes, through the tables where they change codes
+      const uint8_t* from = in.p + uint64_t(py >> 16) * in.stride + uint64_t(px >> 16) * in.bpe;
+      if (c.same) {
+        memcpy(q, from, size_t(n) * out.bpe);
+      } else if (c.plane == 0) {
+        for (int x = 0; x < n; ++x) q[x] = l0[from[x]];
+      } else {
+        for (int x = 0; x < n; ++x) q[2 * x] = l0[from[2 * x]], q[2 * x + 1] = l1[from[2 * x + 1]];
+      }
+      continue;
+    }
+    const bool in_plane = inside(in, px, py, w.dxx, w.dxy, n);
+    if (c.plane == 0) {
+      for (int x = 0; x < n; ++x, px += w.dxx, py += w.dxy) {
+        uint32_t v;
+        if (in_plane)
+          sample8<1, true>(in, int32_t(px), int32_t(py), &v);
+        else
+          sample8<1>(in, int32_t(px), int32_t(py), &v);
+        *q++ = l0[v];
+      }
+    } else {
+      for (int x = 0; x < n; ++x, px += w.dxx, py += w.dxy, q += 2) {
+        uint32_t v[2];
+        if (in_plane)
+          sample8<2, true>(in, int32_t(px), int32_t(py), v);
+        else
+          sample8<2>(in, int32_t(px), int32_t(py), v);
+        q[0] = l0[v[0]], q[1] = l1[v[1]];
+      }
+    }
+  }
+}
+
+// Y'CbCr into RGB, opaque.
+void rgb8_rows(void* ctx, int first, int last) {
+  const PlaneCopy& c = *static_cast<const PlaneCopy*>(ctx);
+  const Image& s = *c.s;
+  const Image& d = *c.d;
+  const Csc& k = *c.k;
+  const Plane& out = d.pl[0];
+  const int r = d.f.r, g = d.f.g, b = d.f.b, a = d.f.a;
+  for (int row = first; row < last; ++row) {
+    uint8_t* q = out.p + uint64_t(c.y0 + row) * out.stride + uint64_t(c.x0) * 4;
+    int64_t px0 = c.walk[0].x0 + c.walk[0].dyx * row, py0 = c.walk[0].y0 + c.walk[0].dyy * row;
+    int64_t px1 = c.walk[1].x0 + c.walk[1].dyx * row, py1 = c.walk[1].y0 + c.walk[1].dyy * row;
+    const int n = c.x1 - c.x0;
+    const bool in_planes = inside(s.pl[0], px0, py0, c.walk[0].dxx, c.walk[0].dxy, n) &&
+                           inside(s.pl[1], px1, py1, c.walk[1].dxx, c.walk[1].dxy, n);
+    for (int x = 0; x < n; ++x, q += 4) {
+      uint32_t in[3];
+      if (in_planes) {
+        sample16<1, true>(s.pl[0], int32_t(px0), int32_t(py0), in);
+        sample16<2, true>(s.pl[1], int32_t(px1), int32_t(py1), in + 1);
+      } else {
+        sample16<1>(s.pl[0], int32_t(px0), int32_t(py0), in);
+        sample16<2>(s.pl[1], int32_t(px1), int32_t(py1), in + 1);
+      }
+      px0 += c.walk[0].dxx, py0 += c.walk[0].dxy, px1 += c.walk[1].dxx, py1 += c.walk[1].dxy;
+      q[r] = code8(apply(k, 0, in)), q[g] = code8(apply(k, 1, in)), q[b] = code8(apply(k, 2, in)), q[a] = 255;
+    }
+  }
+}
+
+// Y'CbCr into RGB texel for texel (each preview frame's last copy): the luma read as it is, the
+// two chroma rows a run of pixels reads mixed once for the run, and the matrix on whole runs in
+// 32 bits. The same sums as rgb8_rows (bilinear is separable), so the same codes.
+void rgb8_straight_rows(void* ctx, int first, int last) {
+  const PlaneCopy& c = *static_cast<const PlaneCopy*>(ctx);
+  const Image& s = *c.s;
+  const Image& d = *c.d;
+  const Plane& yp = s.pl[0];
+  const Plane& cp = s.pl[1];
+  const Plane& out = d.pl[0];
+  const Walk& wy = c.walk[0];
+  const Walk& wc = c.walk[1];
+  int32_t m[3][3], off[3];
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) m[i][j] = c.k->m[i][j];
+    off[i] = int32_t(c.k->off[i]);
+  }
+  const uint32_t shift[4] = {8u * d.f.r, 8u * d.f.g, 8u * d.f.b, 8u * d.f.a};
+  constexpr int kRun = 64;
+  for (int row = first; row < last; ++row) {
+    uint32_t* q = reinterpret_cast<uint32_t*>(out.p + uint64_t(c.y0 + row) * out.stride) + c.x0;
+    const uint8_t* yrow = yp.p + uint64_t((wy.y0 + wy.dyy * row) >> 16) * yp.stride + ((wy.x0 + wy.dyx * row) >> 16);
+    const int64_t cy = wc.y0 + wc.dyy * row;
+    const uint32_t ay = (uint32_t(cy) >> 8) & 0xff;
+    const uint8_t* c0 = cp.p + uint64_t(std::clamp(int(cy >> 16), 0, cp.h - 1)) * cp.stride;
+    const uint8_t* c1 = cp.p + uint64_t(std::clamp(int(cy >> 16) + 1, 0, cp.h - 1)) * cp.stride;
+    for (int x = 0, n = c.x1 - c.x0; x < n; x += kRun) {
+      const int len = std::min(kRun, n - x);
+      const int64_t fx0 = wc.x0 + wc.dyx * row + wc.dxx * x;
+      const int kmin = int(fx0 >> 16), kmax = int((fx0 + wc.dxx * (len - 1)) >> 16) + 1;
+      uint32_t vcb[kRun + 3], vcr[kRun + 3];  // the code times 256, between the two rows
+      for (int j = kmin; j <= kmax; ++j) {
+        const int at = std::clamp(j, 0, cp.w - 1) * 2;
+        vcb[j - kmin] = c0[at] * (256 - ay) + c1[at] * ay;
+        vcr[j - kmin] = c0[at + 1] * (256 - ay) + c1[at + 1] * ay;
+      }
+      int32_t yu[kRun], cbu[kRun], cru[kRun];
+      int64_t fx = fx0;
+      for (int i = 0; i < len; ++i, fx += wc.dxx) {
+        const int j = int(fx >> 16) - kmin;
+        const uint32_t ax = (uint32_t(fx) >> 8) & 0xff;
+        const uint32_t cb = (vcb[j] * (256 - ax) + vcb[j + 1] * ax) >> 8, cr = (vcr[j] * (256 - ax) + vcr[j + 1] * ax) >> 8;
+        cbu[i] = int32_t(cb + (cb >> 8)), cru[i] = int32_t(cr + (cr >> 8));
+        yu[i] = int32_t(unit8(yrow[x + i]));
+      }
+      for (int i = 0; i < len; ++i) {
+        uint32_t pixel = 255u << shift[3];
+        for (int o = 0; o < 3; ++o) {
+          const int32_t u = std::clamp((m[o][0] * yu[i] + m[o][1] * cbu[i] + m[o][2] * cru[i] + off[o]) >> 12, 0, 65535);
+          pixel |= uint32_t((uint32_t(u) * 255 + 32768) >> 16) << shift[o];
+        }
+        q[x + i] = pixel;
+      }
+    }
+  }
+}
+
+// The tables for an 8-bit Y'CbCr source into `d`, or false where copy_rows must do it: another
+// depth or kind, a layer laid over, or (into Y'CbCr) a matrix that mixes the components.
+bool tables_for(const Image& s, const Image& d, const Csc& k, bool over, Tables* t) {
+  if (s.f.kind != Kind::kYuv8 || over) return false;
+  if (d.f.kind == Kind::kYuv8) {
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j)
+        if (i != j && k.m[i][j]) return false;
+    for (int i = 0; i < 3; ++i)
+      for (int v = 0; v < 256; ++v) {
+        const int64_t u = (int64_t(k.m[i][i]) * unit8(uint8_t(v)) + k.off[i]) >> 12;
+        t->lut[i][v] = code8(uint32_t(std::clamp<int64_t>(u, 0, 65535)));
+      }
+    return true;
+  }
+  return d.f.kind == Kind::kRgb32;  // rgb8_rows: the matrix itself
+}
+
 }  // namespace
+
+bool g_general_only = false;
 
 void copy(const iosurface::Props& sp, const uint8_t* sbase, Rect from, const iosurface::Props& dp, uint8_t* dbase,
           Box to, uint32_t transform, bool over) {
   const Image s = image_of(sp, sbase), d = image_of(dp, dbase);
   const Csc k = csc_for(s, d);
+  Tables tables;
+  const bool bytes = !g_general_only && tables_for(s, d, k, over, &tables);
   // The source point (in the source's luma or only plane's pixels) under the destination's
   // point (X, Y): its place in the destination rectangle (0..1 each way), the transform undone,
   // in the source rectangle. Affine, so three points give it.
@@ -451,7 +678,7 @@ void copy(const iosurface::Props& sp, const uint8_t* sbase, Rect from, const ios
     const Plane& out = d.pl[dpl];
     // The destination's luma pixels one texel of this plane stands for, each way.
     const double ex = double(d.w) / out.w, ey = double(d.h) / out.h;
-    PlaneCopy c{&s, &d, &k, dpl, over && !d.yuv(), 0, 0, 0, {}, {false, false}};
+    PlaneCopy c{&s, &d, &k, dpl, over && !d.yuv(), 0, 0, 0, {}, {false, false}, bytes ? &tables : nullptr, false, false};
     c.x0 = int(to.x / ex), c.y0 = int(to.y / ey);
     c.x1 = std::min(out.w, int(std::ceil((to.x + to.w) / ex)));
     const int y1 = std::min(out.h, int(std::ceil((to.y + to.h) / ey)));
@@ -472,7 +699,22 @@ void copy(const iosurface::Props& sp, const uint8_t* sbase, Rect from, const ios
       c.walk[spl] = {fixed(sx), fixed(sy), fixed(ex * ax * rx), fixed(ex * ay * ry), fixed(ey * bx * rx),
                      fixed(ey * by * ry)};
     }
-    Pool::run(y1 - c.y0, copy_rows, &c);
+    if (!c.t) {
+      Pool::run(y1 - c.y0, copy_rows, &c);
+    } else if (d.yuv()) {
+      c.same = true;
+      for (int v = 0; v < 256 && c.same; ++v)
+        c.same = tables.lut[dpl ? 1 : 0][v] == v && (!dpl || tables.lut[2][v] == v);
+      c.plain = straight(c.walk[dpl], s.pl[dpl], c.x0, c.x1, c.y0, y1);
+      Pool::run(y1 - c.y0, yuv8_rows, &c);
+    } else {
+      // Texel for texel in the luma, the chroma along the rows (rgb8_straight_rows): the
+      // preview's conversion. Any other walk, sample by sample.
+      const Walk& wc = c.walk[1];
+      const bool rows = straight(c.walk[0], s.pl[0], c.x0, c.x1, c.y0, y1) && !wc.dxy && !wc.dyx &&
+                        wc.dxx > 0 && wc.dxx <= 65536;
+      Pool::run(y1 - c.y0, rows ? rgb8_straight_rows : rgb8_rows, &c);
+    }
   }
 }
 

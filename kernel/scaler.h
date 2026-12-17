@@ -41,4 +41,8 @@ bool knows(const iosurface::Props& p);
 void copy(const iosurface::Props& s, const uint8_t* sp, Rect from, const iosurface::Props& d, uint8_t* dp, Box to,
           uint32_t transform, bool over = false);
 
+// For tests: every copy by the general per-pixel path, not the byte one that 8-bit Y'CbCr
+// sources take into 8-bit Y'CbCr or RGB (scalertest compares the two).
+extern bool g_general_only;
+
 }  // namespace idroid::scaler

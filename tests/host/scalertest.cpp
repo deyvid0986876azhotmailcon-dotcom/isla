@@ -346,6 +346,52 @@ int main() {
     expect(dm == expected, "over: clear, additive and opaque pixels in a subrectangle");
   }
 
+  // The byte path (8-bit Y'CbCr into 8-bit Y'CbCr or RGB) against the general one, on noise:
+  // each code within one of it, and a copy texel for texel (a crop) the very bytes.
+  {
+    struct Case {
+      iosurface::Props s, d;
+      scaler::Rect from;
+      scaler::Box to;
+      uint32_t transform;
+      int tolerance;
+      const char* what;
+    };
+    const Case cases[] = {
+        {yuv(96, 64, k420v), yuv(96, 40, k420v), {0, 12, 96, 40}, {0, 0, 96, 40}, 0, 0, "a crop is the source's bytes"},
+        {yuv(96, 64, k420v), yuv(64, 48, k420v), {0, 0, 96, 64}, {0, 0, 64, 48}, 0, 1, "scaled down, 420v"},
+        {yuv(96, 64, k420v), yuv(40, 70, k420v), {6, 4, 80, 50}, {0, 0, 40, 70}, scaler::kTurn, 1, "cropped, scaled and turned"},
+        {yuv(64, 48, k420v), yuv(64, 48, k420f), {0, 0, 64, 48}, {0, 0, 64, 48}, 0, 1, "420v to 420f"},
+        {yuv(96, 64, k420f), yuv(40, 30, k420v), {10, 6, 40, 30}, {0, 0, 40, 30}, 0, 1,
+         "a crop from 420f to 420v, through the tables"},
+        {yuv(1920, 1080, k420v), yuv(78, 174, k420v), {600, 270, 720, 540}, {0, 28, 78, 104}, scaler::kTurn, 1,
+         "the preview's turn, zoomed in"},
+        {yuv(64, 48, k420f), yuv(70, 50, k420v), {0, 0, 64, 48}, {2, 4, 60, 40}, scaler::kMirrorX, 1,
+         "420f to 420v, mirrored, into a part"},
+        {yuv(64, 48, k420v), bgra(64, 48), {0, 0, 64, 48}, {0, 0, 64, 48}, 0, 1, "420v to BGRA"},
+        {yuv(200, 48, k420f), bgra(206, 50), {0, 0, 200, 48}, {3, 1, 200, 48}, 0, 1,
+         "420f to BGRA texel for texel, into a part (runs of pixels)"},
+        {yuv(96, 64, k420v), bgra(50, 40), {5, 3, 50, 40}, {0, 0, 50, 40}, 0, 1,
+         "420v to BGRA texel for texel, from an odd corner"},
+        {yuv(96, 64, k420f), bgra(50, 90), {3, 0, 90, 64}, {1, 2, 48, 86}, scaler::kTurn | scaler::kMirrorY, 1,
+         "420f to BGRA, scaled, mirrored and turned"},
+        {yuv(1280, 720, k420v), bgra(64, 36), {0, 0, 1280, 720}, {0, 0, 64, 36}, 0, 1, "420v to BGRA by BT.709"},
+    };
+    for (const Case& c : cases) {
+      std::vector<uint8_t> sm(c.s.alloc_size), fast(c.d.alloc_size, 0x5a), general(c.d.alloc_size, 0x5a);
+      srand(7);
+      for (uint8_t& v : sm) v = uint8_t(rand());
+      scaler::copy(c.s, sm.data(), c.from, c.d, fast.data(), c.to, c.transform);
+      scaler::g_general_only = true;
+      scaler::copy(c.s, sm.data(), c.from, c.d, general.data(), c.to, c.transform);
+      scaler::g_general_only = false;
+      int worst = 0;
+      for (size_t i = 0; i < fast.size(); ++i) worst = std::max(worst, abs(int(fast[i]) - int(general[i])));
+      if (worst > c.tolerance) printf("     a code differs by %d\n", worst);
+      expect(worst <= c.tolerance, c.what);
+    }
+  }
+
   printf(failures ? "FAILED\n" : "done\n");
   return failures ? 1 : 0;
 }
