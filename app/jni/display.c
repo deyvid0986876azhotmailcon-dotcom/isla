@@ -534,6 +534,23 @@ static void set_shown(ASurfaceTransaction* t) {
   set_cursor_state(t);
 }
 
+// Isla: the panel's source and destination on its surface (g_lock held). A rectangle that begins
+// above the surface (lifted so the Dynamic Island meets the camera hole) shows from the surface's
+// first row: its picture is cropped there rather than placed at a negative position, which the
+// compositor does not keep.
+static void panel_geometry(int32_t frame_width, int32_t frame_height, ARect* source, ARect* dest) {
+  *source = (ARect){0, 0, frame_width, frame_height};
+  *dest = (ARect){g_left, g_top, g_left + g_width, g_top + g_height};
+  if (g_top < 0 && g_transform == ANATIVEWINDOW_TRANSFORM_IDENTITY && g_height > 0 && frame_height > 0) {
+    int32_t rows = (int32_t)(((int64_t)(-g_top) * frame_height + g_height - 1) / g_height);
+    if (rows < frame_height) {
+      source->top = rows;
+      dest->top = g_top + (int32_t)(((int64_t)rows * g_height + frame_height / 2) / frame_height);
+      if (dest->top < 0) dest->top = 0;
+    }
+  }
+}
+
 // Places the layer and shows or hides it (g_lock held). With a buffer, a frame of it.
 static void apply(AHardwareBuffer* buffer, uint32_t width, uint32_t height, int fence, uint32_t seq,
                   uint32_t flags) {
@@ -574,8 +591,8 @@ static void apply(AHardwareBuffer* buffer, uint32_t width, uint32_t height, int 
     }
     ASurfaceTransaction_setBufferTransparency(t, g_layer->control, ASURFACE_TRANSACTION_TRANSPARENCY_OPAQUE);
     ASurfaceTransaction_setBufferDataSpace(t, g_layer->control, ADATASPACE_SRGB);
-    ARect source = {0, 0, (int32_t)width, (int32_t)height};
-    ARect dest = {g_left, g_top, g_left + g_width, g_top + g_height};
+    ARect source, dest;
+    panel_geometry((int32_t)width, (int32_t)height, &source, &dest);
     if (g_width > 0 && g_height > 0)
       ASurfaceTransaction_setGeometry(t, g_layer->control, &source, &dest, g_transform);
     g_on_screen = 1;
@@ -1021,8 +1038,8 @@ JNIEXPORT void JNICALL Java_local_isla_panel_DisplayLink_setPanel(JNIEnv* env, j
   if (g_layer) {
     ASurfaceTransaction* t = ASurfaceTransaction_create();
     if (g_on_screen && g_width > 0 && g_height > 0) {
-      ARect source = {0, 0, (int32_t)g_frame_width, (int32_t)g_frame_height};
-      ARect dest = {g_left, g_top, g_left + g_width, g_top + g_height};
+      ARect source, dest;
+      panel_geometry((int32_t)g_frame_width, (int32_t)g_frame_height, &source, &dest);
       ASurfaceTransaction_setGeometry(t, g_layer->control, &source, &dest, g_transform);
     }
     set_shown(t);

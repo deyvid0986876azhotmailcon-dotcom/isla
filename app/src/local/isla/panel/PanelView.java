@@ -900,7 +900,12 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         // bring it back over the reason.
         DisplayLink.alpha(this, failed ? 0 : alpha);
         DisplayLink.panel(this, l, t, w, h, q, panelOn);
+        if (t != loggedLayerTop) {
+            loggedLayerTop = t;
+            android.util.Log.i("Isla", "island: layer at " + l + "," + t + " " + w + "x" + h + " turns " + q);
+        }
     }
+    private int loggedLayerTop = Integer.MIN_VALUE;
 
     private void draw() {
         synchronized (drawLock) {  // the link's thread, the main one and a boot's all draw
