@@ -739,6 +739,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             if (watch) outline.addRoundRect(screen, (r - l) * WATCH_CORNER, (r - l) * WATCH_CORNER, android.graphics.Path.Direction.CW);
         }
         pixelScale = panelWidth > 0 ? (r - l) / (float) panelWidth : 0;
+        IslandRest island = islandView;
+        if (island != null) island.postInvalidate();
         placeLayer();
         Runnable told = onLayout;
         if (told != null) post(told);
@@ -762,14 +764,23 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         android.view.DisplayCutout cutout = d == null ? null : d.getCutout();
         Rect hole = cutout == null ? null : cutout.getBoundingRectTop();
         int lift = 0;
+        boolean onHole = false;
         if (hole != null && !hole.isEmpty()) {
             int[] at = new int[2];
             getLocationOnScreen(at);
             float holeX = hole.exactCenterX() - at[0], holeY = hole.exactCenterY() - at[1];
             if (Math.abs(holeX - width / 2f) <= width / 20f) {
                 lift = Math.round(t + ISLAND_MIDDLE * (r - l) - holeY);
-                if (lift <= 0 || lift >= (r - l) / 10) lift = 0;
+                onHole = lift >= 0 && lift < (r - l) / 10;
+                if (!onHole) lift = 0;
             }
+        }
+        islandRest.setEmpty();
+        if (onHole) {
+            // A pixel inside iOS's own island, so that where iOS draws one, its edge covers this one's.
+            float pw = r - l, cx = (l + r) / 2f, cy = t - lift + ISLAND_MIDDLE * pw;
+            float hw = ISLAND_WIDTH * pw / 2f - 1f, hh = ISLAND_HEIGHT * pw / 2f - 1f;
+            islandRest.set(cx - hw, cy - hh, cx + hw, cy + hh);
         }
         if (lift != loggedLift) {
             loggedLift = lift;
@@ -779,6 +790,46 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         return lift;
     }
     private int loggedLift = -1;
+
+    /** Isla: iOS's Dynamic Island at rest, 126 by 37 of 390 points wide (an iPhone 14 Pro's). */
+    private static final float ISLAND_WIDTH = 126f / 390f, ISLAND_HEIGHT = 37f / 390f;
+    /** Isla: the island at rest over the camera hole (IslandRest), in this view's pixels; empty for none. Under the lock. */
+    private final RectF islandRest = new RectF();
+    private IslandRest islandView;
+
+    /** Isla: the island at rest, a view for just above this one and over the same rectangle. */
+    View islandRest() {
+        if (islandView == null) islandView = new IslandRest(getContext());
+        return islandView;
+    }
+
+    /**
+     * Isla: the Dynamic Island at rest, black over the camera hole, as an iPhone 14 Pro always
+     * shows it: iOS draws it only with something in it (a timer, charging), and leaves the rest
+     * to the screen around the iPhone's cameras. Touches go through it to the panel.
+     */
+    private final class IslandRest extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF pill = new RectF();
+
+        IslandRest(Context c) {
+            super(c);
+            paint.setColor(Color.BLACK);
+            setWillNotDraw(false);
+            setClickable(false);
+            setFocusable(false);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            synchronized (lock) { pill.set(islandRest); }
+            if (pill.isEmpty()) return;
+            float radius = pill.height() / 2f;
+            c.drawRoundRect(pill, radius, radius, paint);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) { return false; }
+    }
 
     /**
      * How the panel is seen (null: from the front), as WatchCase sees its case; `away` where

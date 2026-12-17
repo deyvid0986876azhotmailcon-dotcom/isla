@@ -521,6 +521,7 @@ public final class MainActivity extends Activity {
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.setBackgroundColor(0xff000000);
         root.addView(panel);
+        root.addView(panel.islandRest());  // Isla: the Dynamic Island at rest, over the camera
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             android.graphics.Insets nav = keepsNavigationBar()
                     ? insets.getInsets(WindowInsets.Type.navigationBars()) : android.graphics.Insets.NONE;
