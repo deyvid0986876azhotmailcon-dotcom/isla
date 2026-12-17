@@ -67,7 +67,11 @@ jobs:
           "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
           "$BT/aapt2" link --debug-mode -o "$O/base.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" "$O/res.zip"
           mkdir -p "$O/classes"
-          javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
+          # Como scripts/build-apk.sh: con los moldes de app/hidden-api y las bibliotecas de app/libs.
+          mkdir -p "$O/hidden"
+          javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/hidden" $(find app/hidden-api -name '*.java')
+          CP="$JAR:$O/hidden"; for j in app/libs/runtime/*.jar; do CP="$CP:$j"; done
+          javac --release 8 -Xlint:-options -cp "$CP" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
           # fwprep se compila con su lector de APFS parchado (with-apfs.sh), como en build-fwprep.sh.
           (cd tools/fwprep && CGO_ENABLED=1 ./with-apfs.sh build -o "$O/fwprep" . && CGO_ENABLED=1 ./with-apfs.sh test -run 'Registry' .)
 
