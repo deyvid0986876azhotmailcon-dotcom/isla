@@ -377,6 +377,13 @@ public final class SettingsActivity extends Activity {
                         prefs.edit().putBoolean(MainActivity.STATUS_ROOM, checked).apply();
                         button.post(this::render);
                     });
+            boolean lockIn = prefs.getBoolean(MainActivity.LOCK_IN, MainActivity.LOCK_IN_DEFAULT);
+            ui.switchRow(g, getString(R.string.settings_lock_in),
+                    getString(lockIn ? R.string.settings_lock_in_on : R.string.settings_lock_in_off), lockIn,
+                    (button, checked) -> {
+                        prefs.edit().putBoolean(MainActivity.LOCK_IN, checked).apply();
+                        button.post(this::render);
+                    });
         }
         if (current == Device.PAD) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Isla: Spanish for its own settings; everything else falls back to English. -->
+<resources>
+    <string name="settings_lock_in">Modo encerrado</string>
+    <string name="settings_lock_in_on">Mientras iOS está prendido, Android no deja ir al inicio, a las apps recientes ni a las notificaciones. Para salir, apagá iOS (en una emergencia: deslizá desde abajo y mantené)</string>
+    <string name="settings_lock_in_off">Los gestos de Android funcionan como siempre dentro de la app</string>
+</resources>

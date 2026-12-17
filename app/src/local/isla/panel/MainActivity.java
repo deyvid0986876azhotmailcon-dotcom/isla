@@ -80,7 +80,10 @@ public final class MainActivity extends Activity {
         MainActivity a = visible == null ? null : visible.get();
         if (a == null) return;
         a.runOnUiThread(() -> {
-            if (!a.isFinishing() && !a.isDestroyed()) a.finishAndRemoveTask();
+            if (!a.isFinishing() && !a.isDestroyed()) {
+                a.letGo();
+                a.finishAndRemoveTask();
+            }
         });
     }
 
@@ -187,7 +190,10 @@ public final class MainActivity extends Activity {
         // Restart: it boots again, and the activity is made again for the new system's links.
         end = restart -> {
             if (!restart) {
-                runOnUiThread(this::finishAndRemoveTask);
+                runOnUiThread(() -> {
+                    letGo();
+                    finishAndRemoveTask();
+                });
                 return;
             }
             if (mac) MacExternalDisplay.setLaunchDisplayId(MacExternalDisplay.activityDisplayId(this));
@@ -483,6 +489,9 @@ public final class MainActivity extends Activity {
     /** Isla: la barra de Android visible de fábrica, para poder salir sin apagar iOS. */
     static final boolean NAV_BAR_DEFAULT = true;
     static final String STATUS_ROOM = "status-bar-room";
+    /** Isla: Android's Home, Recents and notifications out of reach while iOS runs (screen pinning). */
+    static final String LOCK_IN = "lock-in";
+    static final boolean LOCK_IN_DEFAULT = true;
 
     /**
      * Whether the picture leaves a strip at the top to Android (a phone's setting, off by default).
@@ -751,6 +760,8 @@ public final class MainActivity extends Activity {
         applyPanelBrightness();
         applyImmersiveMode();
         syncPerformanceOverlay(isInPictureInPictureMode());
+        View d = getWindow().peekDecorView();
+        if (d != null) d.post(this::applyLockIn);
     }
 
     @Override
@@ -793,6 +804,7 @@ public final class MainActivity extends Activity {
                 quickActions.show();
             }
             applyImmersiveMode();
+            applyLockIn();
         } else {
             returnKey.cancel();
             volumeKeys.cancel();
@@ -1057,8 +1069,46 @@ public final class MainActivity extends Activity {
             audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, step, 0);
     }
 
+    /**
+     * Isla: while iOS runs here, Android's Home, Recents and notification shade are out of reach
+     * (screen pinning): a stray swipe no longer leaves the app. iOS's Power Off lets go (letGo).
+     * Asked once each time the app comes back: a deliberate unpin (swipe up from the bottom and
+     * hold) stays the way out where iOS cannot power off, and is not taken back until then.
+     */
+    private void applyLockIn() {
+        if (!resumed || isFinishing() || !hasWindowFocus() || isInPictureInPictureMode()) return;
+        android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+        if (am == null || Build.VERSION.SDK_INT < 23) return;
+        boolean locked = am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE;
+        boolean wanted = !mac && !watch && Device.current(this) == Device.PHONE
+                && getSharedPreferences("panel", MODE_PRIVATE).getBoolean(LOCK_IN, LOCK_IN_DEFAULT);
+        try {
+            if (wanted && !locked && !lockInAsked) {
+                lockInAsked = true;
+                startLockTask();
+            } else if (!wanted && locked) {
+                stopLockTask();
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("Isla", "screen pinning", e);
+        }
+    }
+    private boolean lockInAsked;
+
+    /** Isla: out of screen pinning, before the task goes (iOS powered off). */
+    void letGo() {
+        try {
+            android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+            if (am != null && Build.VERSION.SDK_INT >= 23
+                    && am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE) stopLockTask();
+        } catch (RuntimeException e) {
+            android.util.Log.w("Isla", "screen pinning", e);
+        }
+    }
+
     @Override
     protected void onStop() {
+        lockInAsked = false;
         if (mic != null) { mic.focus(false); mic = null; }
         View decor = getWindow().peekDecorView();
         if (decor != null) decor.removeCallbacks(releaseKeysIfUnfocused);
