@@ -494,20 +494,52 @@ bool straight(const Walk& w, const Plane& in, int x0, int x1, int y0, int y1) {
   return sx >= 0 && sy >= 0 && sx + (x1 - x0) <= in.w && sy + (y1 - y0) <= in.h;
 }
 
-// Y'CbCr into Y'CbCr, a destination plane from the source's plane of the same kind.
-void yuv8_rows(void* ctx, int first, int last) {
-  const PlaneCopy& c = *static_cast<const PlaneCopy*>(ctx);
+// Y'CbCr into Y'CbCr by samples: the destination texels [x, end) of a row.
+void yuv8_run(const PlaneCopy& c, int row, int x, int end) {
   const Plane& in = c.s->pl[c.plane];
   const Plane& out = c.d->pl[c.plane];
   const Walk& w = c.walk[c.plane];
   const uint8_t* l0 = c.t->lut[c.plane ? 1 : 0];
   const uint8_t* l1 = c.t->lut[2];
-  for (int row = first; row < last; ++row) {
-    uint8_t* q = out.p + uint64_t(c.y0 + row) * out.stride + uint64_t(c.x0) * out.bpe;
-    int64_t px = w.x0 + w.dyx * row, py = w.y0 + w.dyy * row;
-    const int n = c.x1 - c.x0;
-    if (c.plain) {  // texel for texel: the row's bytes, through the tables where they change codes
-      const uint8_t* from = in.p + uint64_t(py >> 16) * in.stride + uint64_t(px >> 16) * in.bpe;
+  uint8_t* q = out.p + uint64_t(c.y0 + row) * out.stride + uint64_t(c.x0 + x) * out.bpe;
+  int64_t px = w.x0 + w.dyx * row + w.dxx * x, py = w.y0 + w.dyy * row + w.dxy * x;
+  const int n = end - x;
+  const bool in_plane = inside(in, px, py, w.dxx, w.dxy, n);
+  if (c.plane == 0) {
+    for (int i = 0; i < n; ++i, px += w.dxx, py += w.dxy) {
+      uint32_t v;
+      if (in_plane)
+        sample8<1, true>(in, int32_t(px), int32_t(py), &v);
+      else
+        sample8<1>(in, int32_t(px), int32_t(py), &v);
+      *q++ = l0[v];
+    }
+  } else {
+    for (int i = 0; i < n; ++i, px += w.dxx, py += w.dxy, q += 2) {
+      uint32_t v[2];
+      if (in_plane)
+        sample8<2, true>(in, int32_t(px), int32_t(py), v);
+      else
+        sample8<2>(in, int32_t(px), int32_t(py), v);
+      q[0] = l0[v[0]], q[1] = l1[v[1]];
+    }
+  }
+}
+
+// Y'CbCr into Y'CbCr, a destination plane from the source's plane of the same kind.
+void yuv8_rows(void* ctx, int first, int last) {
+  const PlaneCopy& c = *static_cast<const PlaneCopy*>(ctx);
+  const Walk& w = c.walk[c.plane];
+  const int n = c.x1 - c.x0;
+  if (c.plain) {  // texel for texel: the row's bytes, through the tables where they change codes
+    const Plane& in = c.s->pl[c.plane];
+    const Plane& out = c.d->pl[c.plane];
+    const uint8_t* l0 = c.t->lut[c.plane ? 1 : 0];
+    const uint8_t* l1 = c.t->lut[2];
+    for (int row = first; row < last; ++row) {
+      uint8_t* q = out.p + uint64_t(c.y0 + row) * out.stride + uint64_t(c.x0) * out.bpe;
+      const uint8_t* from =
+          in.p + uint64_t((w.y0 + w.dyy * row) >> 16) * in.stride + uint64_t((w.x0 + w.dyx * row) >> 16) * in.bpe;
       if (c.same) {
         memcpy(q, from, size_t(n) * out.bpe);
       } else if (c.plane == 0) {
@@ -515,28 +547,14 @@ void yuv8_rows(void* ctx, int first, int last) {
       } else {
         for (int x = 0; x < n; ++x) q[2 * x] = l0[from[2 * x]], q[2 * x + 1] = l1[from[2 * x + 1]];
       }
-      continue;
     }
-    const bool in_plane = inside(in, px, py, w.dxx, w.dxy, n);
-    if (c.plane == 0) {
-      for (int x = 0; x < n; ++x, px += w.dxx, py += w.dxy) {
-        uint32_t v;
-        if (in_plane)
-          sample8<1, true>(in, int32_t(px), int32_t(py), &v);
-        else
-          sample8<1>(in, int32_t(px), int32_t(py), &v);
-        *q++ = l0[v];
-      }
-    } else {
-      for (int x = 0; x < n; ++x, px += w.dxx, py += w.dxy, q += 2) {
-        uint32_t v[2];
-        if (in_plane)
-          sample8<2, true>(in, int32_t(px), int32_t(py), v);
-        else
-          sample8<2>(in, int32_t(px), int32_t(py), v);
-        q[0] = l0[v[0]], q[1] = l1[v[1]];
-      }
-    }
+  } else if (!w.dxy && !w.dyx) {
+    for (int row = first; row < last; ++row) yuv8_run(c, row, 0, n);
+  } else {
+    // Turned: each row reads down a source column. A block of columns at a time keeps the
+    // source rows it reads in the cache from one row to the next.
+    for (int x = 0; x < n; x += 64)
+      for (int row = first; row < last; ++row) yuv8_run(c, row, x, std::min(n, x + 64));
   }
 }
 
